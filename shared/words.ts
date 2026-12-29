@@ -20,10 +20,14 @@ export function sentAt(at: Date, now: Date): string {
   return `${at.getDate()} ${at.toLocaleString("en-GB", { month: "short" })}, ${time}`;
 }
 
+let clock: { time: Intl.DateTimeFormat; day: Intl.DateTimeFormat } | null = null;
+
 /** The same moment as a person sees it, in their own clock (9:00 AM or 09:00), like the time under the message. */
 export function shownTime(at: Date, now: Date): string {
-  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return at.toDateString() === now.toDateString() ? time : `${at.toLocaleDateString([], { day: "numeric", month: "short" })}, ${time}`;
+  // Building a formatter costs a hundred times more than using one, and every mark on screen asks.
+  clock ??= { time: new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }), day: new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }) };
+  const time = clock.time.format(at);
+  return at.toDateString() === now.toDateString() ? time : `${clock.day.format(at)}, ${time}`;
 }
 
 export interface SmallChange { from: string; to: string }

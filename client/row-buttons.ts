@@ -1,14 +1,11 @@
 // Until Paseo has a slot for this: two buttons in the hovered message's own row (web and desktop).
 // One delegated listener. The message is read from the row's own React props, so it is that row's message or nothing.
+import { BIN, drawn, PENCIL } from "./icons.ts";
 import type { Message } from "./store.ts";
 
 const ROW = '[data-testid="user-message"]';
 const TRAIL = '[data-testid="user-message-trailing-row"]';
 const MARK = "data-edit-messages";
-const svg = (paths: string) => `<svg width="SIZE" height="SIZE" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="WEIGHT" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-// Lucide "pencil" and "trash-2" (ISC), the set Paseo's own row icons come from.
-const PENCIL = svg('<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>');
-const BIN = svg('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>');
 
 export interface RowProps { itemId?: unknown; serverId?: unknown; agentId?: unknown; messageId?: unknown; message?: unknown; timestamp?: unknown; sender?: unknown; isPending?: unknown; images?: unknown; attachments?: unknown }
 interface Fiber { memoizedProps: unknown; return: Fiber | null; alternate: Fiber | null }
@@ -54,12 +51,12 @@ export function startRowButtons(run: { ours(agentId: string, hostId: unknown): b
     const stamp = trail?.firstElementChild as HTMLElement | null;
     if (!trail || !stamp || trail.querySelector(`[${MARK}]`) || !readMessage(row)) return;
     const undo = trail.querySelector<HTMLElement>('[data-testid="rewind-menu-trigger"]');
-    const icon = String(undo?.querySelector("svg")?.getAttribute("width") ?? trail.querySelector("svg")?.getAttribute("width") ?? 16);
+    const icon = Number(undo?.querySelector("svg")?.getAttribute("width") ?? trail.querySelector("svg")?.getAttribute("width") ?? 16);
     const weight = trail.querySelector("svg [stroke-width], svg[stroke-width]")?.getAttribute("stroke-width") ?? "2";
     const button = (label: string, glyph: string, press: (m: Message) => void) => {
       const el = document.createElement("div");
       el.setAttribute(MARK, ""); el.setAttribute("role", "button"); el.setAttribute("tabindex", "0"); el.setAttribute("aria-label", label);
-      el.innerHTML = glyph.replaceAll("SIZE", icon).replace("WEIGHT", weight);
+      el.innerHTML = drawn(glyph, icon, weight);
       const muted = getComputedStyle(stamp).color, strong = getComputedStyle(row.querySelector("[data-message-text]") ?? row).color;
       el.style.cssText = `display:flex;align-items:center;justify-content:center;padding:4px;cursor:pointer;color:${muted};position:relative;user-select:none`;
       const tip = document.createElement("div");

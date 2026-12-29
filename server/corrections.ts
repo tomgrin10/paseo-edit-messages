@@ -31,7 +31,7 @@ export class Corrections {
 
   list(): Correction[] { return this.#list; }
   watch(listener: (list: Correction[]) => void): () => void { this.#listeners.add(listener); return () => { this.#listeners.delete(listener); }; }
-  save(correction: Correction): Promise<Correction[]> { return this.#change((l) => [...l.filter((c) => c.id !== correction.id), correction]); }
+  save(correction: Correction): Promise<Correction[]> { return this.#change((l) => l.some((c) => c.id === correction.id && c.agentId !== correction.agentId) ? l : [...l.filter((c) => c.id !== correction.id), correction]); }
   remove(id: string): Promise<Correction[]> { return this.#change((l) => l.filter((c) => c.id !== id)); }
 
   /** Forgets the corrections of chats that are gone for good. `gone` answers only for sure: an archived chat, or an error, keeps them. */

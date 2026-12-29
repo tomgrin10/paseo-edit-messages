@@ -4,7 +4,7 @@ import { editBox } from "./client/edit-box.tsx";
 import { lineSchema, marks, oldSchema } from "./client/marks.tsx";
 import { startRowButtons } from "./client/row-buttons.ts";
 import { Store } from "./client/store.ts";
-import { removeCorrection, saveCorrection, watchCorrections } from "./shared/contract.ts";
+import { holdTakeBack, saveCorrection, undoTakeBack, watchCorrections } from "./shared/contract.ts";
 
 /** The person's own choice for a message to a working agent, which the web and desktop app keep here. Steer is Paseo's default. */
 function sendBehavior(): "steer" | "interrupt" | "queue" {
@@ -23,7 +23,8 @@ export default function contribute(client: PluginClientContext) {
     queue: async (id) => (await agent(id).queue.list()).items as QueueItem[],
     withdraw: async (id, messageId) => { const r = await agent(id).queue.withdraw(messageId); return r.withdrawn ? (r.item as QueueItem) : null; },
     save: async (correction) => (await client.rpc(saveCorrection, correction)).corrections,
-    remove: async (id) => (await client.rpc(removeCorrection, { id })).corrections,
+    hold: async (correction) => (await client.rpc(holdTakeBack, correction)).corrections,
+    undo: (id) => client.rpc(undoTakeBack, { id }),
     behavior: sendBehavior,
   };
   const store = new Store(), actions = new Actions(store, host), { OldMessage, CorrectionLine } = marks(store, actions);
@@ -48,7 +49,7 @@ export default function contribute(client: PluginClientContext) {
       },
     });
   });
-  const watching = client.subscribe(watchCorrections, {}, ({ corrections }) => actions.received(corrections));
+  const watching = client.subscribe(watchCorrections, {}, ({ corrections, failed }) => actions.received(corrections, failed));
 
   for (const [id, title, icon, kind] of [["edit-last", "Edit my last message", "Pencil", "edit"], ["take-back-last", "Take back my last message", "Trash2", "take-back"]] as const) {
     client.addCommandCenterItem({ id, title, icon, context: "agent", onSelect: ({ agent }) => actions.runOnLast(agent.id, kind) });
@@ -59,5 +60,5 @@ export default function contribute(client: PluginClientContext) {
     edit: (m) => store.set({ editing: m }),
     takeBack: (m) => void actions.takeBack(m).catch((error) => store.set({ problem: { agentId: m.agentId, text: String((error as Error)?.message ?? error) } })),
   });
-  return () => { stopButtons(); watching(); actions.stop(); remove?.(); };
+  return () => { stopButtons(); watching(); remove?.(); };
 }

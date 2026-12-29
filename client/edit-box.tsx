@@ -3,6 +3,7 @@ import { Icon, Modal, useToast } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, Pressable, Text, TextInput, View } from "react-native";
 import { shownTime } from "../shared/words.ts";
+import { clipIcon, pencilIcon } from "./icons.ts";
 import type { Actions } from "./actions.ts";
 import type { Message, Store } from "./store.ts";
 
@@ -31,7 +32,7 @@ function Body({ message, theme, compact, close, actions }: { actions: Actions; m
     <TextInput ref={input} testID="edit-messages-input" accessibilityLabel="New text" multiline value={text} onChangeText={change}
       onKeyPress={(e) => { const k = e.nativeEvent as { key: string; metaKey?: boolean; ctrlKey?: boolean }; if (k.key === "Enter" && (k.metaKey || k.ctrlKey)) { e.preventDefault(); void send(); } }}
       style={{ color: c.foreground, backgroundColor: c.surface2, borderColor: c.border, borderWidth: 1, borderRadius: 8, padding: 12, fontSize: compact ? 16 : size, lineHeight: Math.round((compact ? 16 : size) * 1.4), height: lines * Math.round((compact ? 16 : size) * 1.4) + 26, textAlignVertical: "top", ...(Platform.OS === "web" ? { outlineStyle: "none", resize: "none" } as object : null) }} />
-    {message.files.length ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon name="Paperclip" size={14} color={c.foregroundMuted} /><Text style={{ color: c.foregroundMuted, fontSize: 13 }}>{`${message.files.join(", ")} stays on the message`}</Text></View> : null}
+    {message.files.length ? <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon icon={clipIcon} size={14} color={c.foregroundMuted} /><Text style={{ color: c.foregroundMuted, fontSize: 13 }}>{`${message.files.join(", ")} stays on the message`}</Text></View> : null}
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       <Text style={{ color: c.foregroundMuted, fontSize: 13, lineHeight: 18, flex: 1 }}>{message.queued ? "Still waiting, so it is simply changed." : "The agent gets a short correction."}</Text>
       <Pressable testID="edit-messages-send" accessibilityRole="button" accessibilityState={{ disabled: !ready }} disabled={!ready} onPress={() => void send()}
@@ -56,9 +57,9 @@ export const editBox = (store: Store, actions: Actions) => function EditBox({ ag
   return <>
     {offer ? <View testID="edit-messages-offer" style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, paddingTop: 24, paddingBottom: 8 }}>
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13 }}>{offer.label}</Text>
-      <Pressable accessibilityRole="button" hitSlop={12} onPress={offer.undo}><Text style={{ color: theme.colors.foreground, fontSize: 13, fontWeight: "600" }}>Undo</Text></Pressable>
+      {offer.undo ? <Pressable accessibilityRole="button" hitSlop={12} onPress={offer.undo}><Text style={{ color: theme.colors.foreground, fontSize: 13, fontWeight: "600" }}>Undo</Text></Pressable> : null}
     </View> : null}
-    {message ? <Modal open title={message.queued ? "Edit your waiting message" : `Edit your message from ${shownTime(new Date(message.sentAt), new Date())}`} icon={<Icon name="Pencil" size={18} color={theme.colors.foreground} />} onOpenChange={(open) => { if (!open) close(); }}>
+    {message ? <Modal open title={message.queued ? "Edit your waiting message" : `Edit your message from ${shownTime(new Date(message.sentAt), new Date())}`} icon={<Icon icon={pencilIcon} size={18} color={theme.colors.foreground} />} onOpenChange={(open) => { if (!open) close(); }}>
       <Modal.Content><Body key={message.ids[0]} message={message} theme={theme} compact={layout.compact} close={close} actions={actions} /></Modal.Content>
     </Modal> : null}
   </>;

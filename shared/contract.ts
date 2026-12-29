@@ -1,6 +1,11 @@
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 
+/** How long a take-back can be undone before the agent hears of it. */
+export const UNDO_MS = 6000;
+const behaviorSchema = z.enum(["steer", "interrupt", "queue"]);
+export type Behavior = z.output<typeof behaviorSchema>;
+
 /** One correction the agent got (or gets when the Undo time is over). Only corrected messages are ever stored. */
 export const correctionSchema = z.object({
   /** The id our correction was sent under, so its own row is known without comparing text. */
@@ -17,12 +22,15 @@ export const correctionSchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
   files: z.array(z.string()),
-  /** What a pending take-back will say. */
+  /** What a pending take-back will say, and how it goes to an agent that is working. */
   words: z.string().optional(),
+  behavior: behaviorSchema.optional(),
 });
 export type Correction = z.output<typeof correctionSchema>;
 const list = z.object({ corrections: z.array(correctionSchema) });
 
-export const watchCorrections = defineSubscription({ name: "corrections.watch", permissions: ["workspace.read"], input: z.object({}), event: list });
+export const watchCorrections = defineSubscription({ name: "corrections.watch", permissions: ["workspace.read"], input: z.object({}), event: list.extend({ failed: z.object({ agentId: z.string(), text: z.string() }).optional() }) });
 export const saveCorrection = defineRpc({ name: "corrections.save", permissions: ["workspace.write"], input: correctionSchema, output: list });
-export const removeCorrection = defineRpc({ name: "corrections.remove", permissions: ["workspace.write"], input: z.object({ id: z.string() }), output: list });
+/** Holds a take-back for the Undo time, then tells the agent. */
+export const holdTakeBack = defineRpc({ name: "take-back.hold", permissions: ["workspace.write"], input: correctionSchema, output: list });
+export const undoTakeBack = defineRpc({ name: "take-back.undo", permissions: ["workspace.write"], input: z.object({ id: z.string() }), output: list.extend({ undone: z.boolean() }) });

@@ -10,8 +10,8 @@ export interface Message {
   /** Still waiting in Paseo's queue under ids[0]: it can really be changed. */
   queued?: boolean;
 }
-/** What the end of the chat offers to undo, when the message itself may be off screen. */
-export interface Offer { agentId: string; label: string; undo(): void }
+/** One line at the end of the chat for a few seconds, mostly to undo what is off screen. */
+export interface Offer { agentId: string; label: string; undo?(): void }
 
 export class Store {
   #saved: Correction[] = [];
