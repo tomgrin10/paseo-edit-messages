@@ -1,12 +1,13 @@
 import { UNDO_MS, type Behavior, type Correction } from "../shared/contract.ts";
 import { editWords, shownTime, smallChange, takeBackWords } from "../shared/words.ts";
+import { askedBy, BY_PERSON, isYours, isYoursWaiting } from "../shared/whose.ts";
 import type { Message, Offer, Store } from "./store.ts";
 
 export interface QueueItem { id: string; text: string; enqueuedAt: string; attachments?: unknown[]; sender: { kind: string }; state: string; providerSwitch?: { provider: string; model?: string | null; modeId?: string | null; thinkingOptionId?: string | null; providerOptions?: Record<string, unknown> } }
 /** The few calls to Paseo and to our host part, so tests can stand in for them. */
 export interface Host {
   send(agentId: string, text: string, options: { messageId: string; activeTurnBehavior: Behavior; attachments?: unknown[]; providerSwitch?: unknown }): Promise<void>;
-  tail(agentId: string): Promise<{ timestamp: string; item: { type: string; text?: string; messageId?: string; clientMessageId?: string; images?: { fileName: string }[]; author?: unknown } }[]>;
+  tail(agentId: string): Promise<{ timestamp: string; item: { type: string; callId?: string; name?: string; text?: string; messageId?: string; clientMessageId?: string; images?: { fileName: string }[]; author?: unknown } }[]>;
   queue(agentId: string): Promise<QueueItem[]>;
   withdraw(agentId: string, id: string): Promise<QueueItem | null>;
   save(correction: Correction): Promise<Correction[]>;
@@ -17,6 +18,12 @@ export interface Host {
 }
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `edit-messages-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const SENDING = "Paseo is sending this message right now. Try again in a moment.";
+const NOT_YOURS = {
+  agent: "The last message here came from another agent, so there is nothing of yours to correct.",
+  schedule: "The last message here came from a schedule, so there is nothing of yours to correct.",
+  plugin: "The last message here came in through a plugin, so there is nothing of yours to correct.",
+};
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export class Actions {
@@ -81,16 +88,22 @@ export class Actions {
     if (failed) this.#problem(failed.agentId, failed.text);
   }
 
-  /** The newest message a person sent this agent, a waiting one first. Never an older one instead. */
+  /** The newest message here, when it is yours. Whoever else wrote it, say so: never reach past it to an older one. */
   async last(agentId: string): Promise<Message | null> {
-    const waiting = (await this.#host.queue(agentId)).filter((q) => q.sender.kind === "user" && q.state === "queued" && !this.#store.byId(q.id)).at(-1);
-    if (waiting) return { agentId, ids: [waiting.id], text: waiting.text, sentAt: Date.parse(waiting.enqueuedAt), files: [], queued: true };
+    const waiting = (await this.#host.queue(agentId)).filter((q) => (q.sender.kind === "user" || q.sender.kind === "agent_message") && !this.#store.byId(q.id)).at(-1);
+    if (waiting) {
+      if (waiting.sender.kind === "agent_message") throw new Error(NOT_YOURS.agent);
+      if (waiting.state !== "queued") throw new Error(SENDING);
+      if (!isYoursWaiting(waiting.id)) throw new Error("The last message is still waiting, and I can't tell whether you wrote it. Try again when the agent has it.");
+      return { agentId, ids: [waiting.id], text: waiting.text, sentAt: Date.parse(waiting.enqueuedAt), files: [], queued: true };
+    }
     for (const { item, timestamp } of [...await this.#host.tail(agentId)].reverse()) {
+      const asked = askedBy(item);
+      if (asked) throw new Error(NOT_YOURS[asked]);
       if (item.type !== "user_message") continue;
       const ids = [...new Set([item.messageId, item.clientMessageId].filter((id) => id !== undefined))];
       if (ids.some((id) => this.#store.byId(id))) continue;
-      // Every message a person sends carries their name; what a plugin wrote or brought in (from Slack, say) has none. Never reach past it to an older one.
-      if (!item.author) throw new Error("The last message here came in through a plugin, so there is nothing of yours to correct.");
+      if (!isYours(item)) throw new Error(NOT_YOURS.plugin);
       return ids.length ? { agentId, ids, text: item.text ?? "", sentAt: Date.parse(timestamp), files: (item.images ?? []).map((i) => i.fileName || "image") } : null;
     }
     return null;
@@ -129,9 +142,9 @@ export class Actions {
     const s = item.providerSwitch;
     const options = { activeTurnBehavior: "queue" as const, ...(item.attachments?.length ? { attachments: item.attachments } : {}),
       ...(s ? { providerSwitch: { provider: s.provider, ...(s.model ? { model: s.model } : {}), ...(s.modeId ? { modeId: s.modeId } : {}), ...(s.thinkingOptionId ? { thinkingOptionId: s.thinkingOptionId } : {}), ...(s.providerOptions ? { options: s.providerOptions } : {}) } } : {}) };
-    try { await this.#host.send(agentId, text.trim() || text, { ...options, messageId: newId() }); }
+    try { await this.#host.send(agentId, text.trim() || text, { ...options, messageId: BY_PERSON + newId() }); }
     catch (error) {
-      if (text !== item.text) await this.#host.send(agentId, item.text, { ...options, messageId: newId() });
+      if (text !== item.text) await this.#host.send(agentId, item.text, { ...options, messageId: BY_PERSON + newId() });
       throw error;
     }
     if (behind) this.#offer(agentId, "Your waiting message is now last in line");
@@ -140,7 +153,7 @@ export class Actions {
   /** It left the queue while the box was open: find it in the chat, by its id only. */
   async #delivered(m: Message): Promise<Message> {
     const entry = (await this.#host.tail(m.agentId)).find(({ item }) => item.type === "user_message" && (item.messageId === m.ids[0] || item.clientMessageId === m.ids[0]));
-    if (!entry) throw new Error("Paseo is sending this message right now. Try again in a moment.");
+    if (!entry) throw new Error(SENDING);
     return { ...m, queued: false, ids: [...new Set([m.ids[0], entry.item.messageId, entry.item.clientMessageId].filter((id) => id !== undefined))], sentAt: Date.parse(entry.timestamp), files: (entry.item.images ?? []).map((i) => i.fileName || "image") };
   }
 }

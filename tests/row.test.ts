@@ -14,3 +14,10 @@ test("not on a message a plugin wrote or brought in, and unknown when the chat i
   assert.equal(readRow(row(props(), null, { id: "i1", kind: "user_message" })), "not-yours");
   for (const item of [null, { ...mine, id: "i2" }, { ...mine, kind: "plugin" }]) assert.equal(readRow(row(props(), null, item)), "unknown");
 });
+test("just sent: the older of the two copies still says it is on its way", () => {
+  const before = props({ isPending: true, messageId: undefined });
+  for (const r of [row(before, props()), row(props(), before)]) assert.equal(typeof readRow(r), "object");
+  assert.equal(readRow(row(before, before)), "not-yours");
+  const late = row(props(), null, { id: "i1", kind: "user_message" }) as any; late.__reactFiber$x.return.return.return.alternate = { memoizedProps: { item: mine } };
+  assert.equal(typeof readRow(late), "object");
+});

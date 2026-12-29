@@ -69,36 +69,35 @@ test("a clock that runs behind doesn't put a take-back before the edit it follow
   await actions.takeBack(msg()); assert.equal(store.of("m1")?.kind, "take-back");
 });
 test("a changed waiting message that lost its place says so, one that was last says nothing", async (t) => {
-  clock(t); const w = world(), { store, actions } = w.app(); w.queue.push(queued("q1", "old")); await actions.edit((await actions.last("a"))!, "new"); assert.equal(store.offer, null);
-  w.queue.push(queued("q2", "old")); w.queue.push(queued("q3", "from an agent", { sender: { kind: "agent_message" }, enqueuedAt: new Date(T0 + 5).toISOString() }));
+  clock(t); const w = world(), { store, actions } = w.app(); w.queue.push(queued("msg_1_q1", "old")); await actions.edit((await actions.last("a"))!, "new"); assert.equal(store.offer, null);
+  w.queue.push(queued("msg_1_q2", "old")); w.queue.push(queued("msg_1_q3", "from an agent", { sender: { kind: "agent_notification" }, enqueuedAt: new Date(T0 + 5).toISOString() }));
   await actions.edit((await actions.last("a"))!, "new"); assert.match(store.offer!.label, /now last in line/); assert.equal(store.offer!.undo, undefined);
 });
 test("a waiting message is really changed, files and all, and no correction is sent", async (t) => {
   clock(t); const w = world(), { store, actions } = w.app(), files = [{ type: "text" }];
-  w.queue.push(queued("q1", "old", { attachments: files, providerSwitch: { provider: "p", model: null, providerOptions: { a: 1 } } }));
+  w.queue.push(queued("msg_1_q1", "old", { attachments: files, providerSwitch: { provider: "p", model: null, providerOptions: { a: 1 } } }));
   await actions.edit((await actions.last("a"))!, "new");
   assert.deepEqual(w.sent.map((s) => [s.text, s.how]), [["new", "queue"]]); assert.equal(w.sent[0].options.attachments, files); assert.deepEqual(w.sent[0].options.providerSwitch, { provider: "p", options: { a: 1 } }); assert.equal(store.size, 0);
 });
 test("a waiting message taken back is gone, and Undo puts it back", async (t) => {
-  clock(t); const w = world(), { store, actions } = w.app(); w.queue.push(queued("q1", "old"));
+  clock(t); const w = world(), { store, actions } = w.app(); w.queue.push(queued("msg_1_q1", "old"));
   await actions.runOnLast("a", "take-back"); assert.equal(w.queue.length, 0); assert.equal(w.sent.length, 0);
   store.offer!.undo!(); await flush(); assert.deepEqual(w.sent.map((s) => [s.text, s.how]), [["old", "queue"]]);
 });
 test("it left the queue while the box was open: a correction for that very message, or a plain error", async (t) => {
-  clock(t); const w = world(), { actions } = w.app(); w.queue.push(queued("q1", "Deploy the build to staging and test it")); const m = (await actions.last("a"))!; w.queue.length = 0;
+  clock(t); const w = world(), { actions } = w.app(); w.queue.push(queued("msg_1_q1", "Deploy the build to staging and test it")); const m = (await actions.last("a"))!; w.queue.length = 0;
   await assert.rejects(actions.edit(m, "x"), /sending this message right now/); assert.equal(w.sent.length, 0);
-  w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: {}, text: m.text, clientMessageId: "q1", messageId: "p1" } });
-  await actions.edit(m, "Deploy the build to production and test it"); assert.match(w.sent[0].text, /^Correction/); assert.deepEqual(w.saved()[0].of, ["q1", "p1"]);
+  w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: {}, text: m.text, clientMessageId: "msg_1_q1", messageId: "p1" } });
+  await actions.edit(m, "Deploy the build to production and test it"); assert.match(w.sent[0].text, /^Correction/); assert.deepEqual(w.saved()[0].of, ["msg_1_q1", "p1"]);
 });
 test("re-queueing fails: the old message goes back", async (t) => {
   clock(t); let n = 0; const put: string[] = []; const w = world({ send: async (_a, text) => { if (!n++) throw new Error("refused"); put.push(text); } }), { actions } = w.app();
-  w.queue.push(queued("q1", "old")); await assert.rejects(actions.edit((await actions.last("a"))!, "new"), /refused/); assert.deepEqual(put, ["old"]);
+  w.queue.push(queued("msg_1_q1", "old")); await assert.rejects(actions.edit((await actions.last("a"))!, "new"), /refused/); assert.deepEqual(put, ["old"]);
 });
-test("'my last message' is the newest one, never our correction, an agent's queued one, or an older one instead", async (t) => {
+test("'my last message' is the newest one, never our correction or an older one instead", async (t) => {
   clock(t); const w = world(), { store, actions } = w.app(); const at = new Date(T0).toISOString();
   w.tail.push({ timestamp: at, item: { type: "user_message", author: {}, text: "older", messageId: "m0" } }, { timestamp: at, item: { type: "user_message", author: {}, text: msg().text, messageId: "m1" } });
   await actions.edit(msg(), "Something else entirely, please"); w.tail.push({ timestamp: at, item: { type: "user_message", author: {}, text: w.sent[0].text, messageId: w.sent[0].id } });
-  w.queue.push(queued("q1", "from an agent", { sender: { kind: "agent_message" } }));
   assert.deepEqual((await actions.last("a"))!.ids, ["m1"]);
   await actions.runOnLast("a", "take-back"); w.told();
   await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /already taken back/); assert.equal(w.saved().filter((c) => c.kind === "take-back").length, 1);
@@ -111,4 +110,20 @@ test("a message a plugin wrote or brought in is never yours, and never makes roo
   clock(t); const w = world(), { store, actions } = w.app(), at = new Date(T0).toISOString();
   w.tail.push({ timestamp: at, item: { type: "user_message", author: {}, text: "mine", messageId: "m0" } }, { timestamp: at, item: { type: "user_message", text: "from Slack", messageId: "m1" } });
   await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /came in through a plugin/); assert.equal(w.saved().length, 0);
+});
+test("the newest message is another agent's or a schedule's: said so, and never the older one of yours", async (t) => {
+  clock(t); const at = new Date(T0).toISOString(), own = { timestamp: at, item: { type: "user_message", author: {}, text: "mine", messageId: "m0" } };
+  for (const [name, callId, said] of [["agent_message", "paseo-agent-message:x", /another agent/], ["heartbeat", "paseo-system:x", /a schedule/]] as const) {
+    const w = world(), { store, actions } = w.app(); w.tail.push(own, { timestamp: at, item: { type: "tool_call", name, callId } });
+    await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, said); assert.equal(w.saved().length, 0);
+  }
+  const w = world(), { store, actions } = w.app(); w.tail.push(own, { timestamp: at, item: { type: "tool_call", name: "agent_finished", callId: "paseo-agent-message:y" } }, { timestamp: at, item: { type: "tool_call", name: "bash", callId: "t1" } });
+  assert.deepEqual((await actions.last("a"))!.ids, ["m0"]);
+  w.queue.push(queued("q1", "from an agent", { sender: { kind: "agent_message" } })); await actions.runOnLast("a", "edit"); assert.match(store.problem!.text, /another agent/); assert.equal(store.editing, null);
+});
+test("a waiting message counts only when its id says a person wrote it, and one on its way is not skipped", async (t) => {
+  clock(t); const w = world(), { store, actions } = w.app(); w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: {}, text: "mine", messageId: "m0" } });
+  for (const id of ["msg_1700000000000_ab12", "by-person:1"]) { w.queue.splice(0, 9, queued(id, "x")); assert.deepEqual((await actions.last("a"))!.ids, [id]); }
+  for (const id of ["slack-1", "0b0f3c1e-8f55-4c0e-9d3e-0a6c3a1b2c3d"]) { w.queue.splice(0, 9, queued(id, "x")); await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /can't tell whether you wrote it/); }
+  w.queue.splice(0, 9, queued("msg_1700000000000_ab12", "x", { state: "dispatching" })); await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /sending this message right now/); assert.equal(w.saved().length, 0);
 });

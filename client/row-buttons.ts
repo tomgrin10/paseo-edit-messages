@@ -1,6 +1,7 @@
 // Until Paseo has a slot for this: two buttons in the hovered message's own row (web and desktop).
 // One delegated listener. The message is read from the row's own React props, so it is that row's message or nothing.
 import { BIN, drawn, PENCIL } from "./icons.ts";
+import { isYours } from "../shared/whose.ts";
 import type { Message } from "./store.ts";
 
 const ROW = '[data-testid="user-message"]';
@@ -11,12 +12,13 @@ export interface RowProps { itemId?: unknown; serverId?: unknown; agentId?: unkn
 interface Fiber { memoizedProps: unknown; return: Fiber | null; alternate: Fiber | null }
 export type Read = { message: Message; hostId: unknown } | "not-yours" | "unknown";
 
-/** The chat item a row draws, from the list around it. */
-function chatItem(row: Fiber, id: string): { author?: unknown } | null {
+interface ChatItem { id?: unknown; kind?: unknown; author?: unknown; clientMessageId?: unknown }
+/** The chat item a row draws, from the list around it. The name arrives a moment after the message, so the copy that has it is the newer one. */
+function chatItem(row: Fiber, id: string): ChatItem | null {
   let fiber = row.return;
   for (let up = 0; fiber && up < 16; up++, fiber = fiber.return) {
-    const item = (fiber.memoizedProps as { item?: { id?: unknown; kind?: unknown; author?: unknown } } | null)?.item;
-    if (item?.id === id && item.kind === "user_message") return item;
+    const copies = [fiber.memoizedProps, fiber.alternate?.memoizedProps].map((p) => (p as { item?: ChatItem } | null | undefined)?.item).filter((item) => item?.id === id && item.kind === "user_message");
+    if (copies.length) return copies.find((item) => item!.author) ?? copies[0]!;
   }
   return null;
 }
@@ -26,19 +28,21 @@ export function readRow(row: object): Read {
   const key = Object.keys(row).find((k) => k.startsWith("__reactFiber$"));
   let fiber = key ? (row as Record<string, Fiber | null>)[key] : null;
   for (let up = 0; fiber && up < 12; up++, fiber = fiber.return) {
-    const p = fiber.memoizedProps as RowProps | null;
+    let p = fiber.memoizedProps as RowProps | null;
     if (!p || typeof p !== "object" || !("itemId" in p) || !("message" in p)) continue;
     // React keeps two copies of a row, and this one can be the one before. When they tell of different messages, neither counts.
     const other = fiber.alternate?.memoizedProps as RowProps | null | undefined;
     if (other && (other.itemId !== p.itemId || other.message !== p.message || other.agentId !== p.agentId)) return "not-yours";
+    // The same message twice: a message that was sent never goes back to being on its way, so the copy that says so is the older one.
+    if (other && (p.isPending || p.messageId === undefined)) p = other;
     if (p.sender || p.isPending) return "not-yours";
     if (typeof p.message !== "string" || typeof p.timestamp !== "number" || typeof p.agentId !== "string" || typeof p.itemId !== "string") return "unknown";
     // Imported history can lack an id; a mark could not find its way back to it.
     if (typeof p.messageId !== "string") return "not-yours";
-    // Every message a person sends carries their name on its chat item, a few steps up. What a plugin wrote or brought in has none.
+    // Who wrote it is on its chat item, a few steps up.
     const item = chatItem(fiber, p.itemId);
     if (!item) return "unknown";
-    if (!item.author) return "not-yours";
+    if (!isYours(item)) return "not-yours";
     const named = (list: unknown) => (Array.isArray(list) ? list : []).map((f: { fileName?: string; title?: string; path?: string }) => f?.fileName || f?.title || f?.path?.split("/").at(-1) || "file");
     return { hostId: p.serverId, message: { agentId: p.agentId, ids: [p.messageId], text: p.message, sentAt: p.timestamp, files: [...named(p.images), ...named(p.attachments)] } };
   }
