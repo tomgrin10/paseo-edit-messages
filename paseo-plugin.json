@@ -1,0 +1,6 @@
+{
+  "id": "edit-messages",
+  "name": "Edit Messages",
+  "description": "Edit or take back a message you already sent. The agent gets a short correction; the conversation is not rolled back.",
+  "requirements": { "paseo": ">=0.23.0" }
+}
