@@ -14,7 +14,14 @@ Edit a message you already sent to an agent, or take it back. The conversation i
 - **Edit** opens the message in a small box. Ctrl+Enter (⌘+Enter) sends the correction, Esc closes the box and keeps what you typed.
 - **Take back** dims the message at once. You have six seconds to undo it; then the agent is told, even if you closed the app.
 
-**On a phone, or with the keyboard.** Type `/edit-last` or `/take-back-last`. On a computer, Ctrl+Alt+↑ (⌘+⌥+↑) opens your last message; change the keys in **Settings → Shortcuts**.
+**On a phone.** A message has no pencil and bin of its own there. Type `/edit-last` to edit your last message, or `/take-back-last` to take it back. Once you edited a message, the two icons are under it on the phone too.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/phone-light.png">
+  <img alt="Paseo on a phone. /edit is typed in the message box, and above it the command /edit-last, Edit my last message, is offered" src="docs/media/phone-dark.png" width="320">
+</picture>
+
+**With the keyboard.** Both commands work on a computer too, and Ctrl+Alt+↑ (⌘+⌥+↑) opens your last message; change the keys in **Settings → Shortcuts**.
 
 ## What the agent gets
 
