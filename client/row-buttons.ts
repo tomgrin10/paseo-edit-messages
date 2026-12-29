@@ -11,6 +11,16 @@ export interface RowProps { itemId?: unknown; serverId?: unknown; agentId?: unkn
 interface Fiber { memoizedProps: unknown; return: Fiber | null; alternate: Fiber | null }
 export type Read = { message: Message; hostId: unknown } | "not-yours" | "unknown";
 
+/** The chat item a row draws, from the list around it. */
+function chatItem(row: Fiber, id: string): { author?: unknown } | null {
+  let fiber = row.return;
+  for (let up = 0; fiber && up < 16; up++, fiber = fiber.return) {
+    const item = (fiber.memoizedProps as { item?: { id?: unknown; kind?: unknown; author?: unknown } } | null)?.item;
+    if (item?.id === id && item.kind === "user_message") return item;
+  }
+  return null;
+}
+
 /** The message behind a row, from that row's own React props. "unknown": the row is not built the way we know. */
 export function readRow(row: object): Read {
   const key = Object.keys(row).find((k) => k.startsWith("__reactFiber$"));
@@ -25,6 +35,10 @@ export function readRow(row: object): Read {
     if (typeof p.message !== "string" || typeof p.timestamp !== "number" || typeof p.agentId !== "string" || typeof p.itemId !== "string") return "unknown";
     // Imported history can lack an id; a mark could not find its way back to it.
     if (typeof p.messageId !== "string") return "not-yours";
+    // Every message a person sends carries their name on its chat item, a few steps up. What a plugin wrote or brought in has none.
+    const item = chatItem(fiber, p.itemId);
+    if (!item) return "unknown";
+    if (!item.author) return "not-yours";
     const named = (list: unknown) => (Array.isArray(list) ? list : []).map((f: { fileName?: string; title?: string; path?: string }) => f?.fileName || f?.title || f?.path?.split("/").at(-1) || "file");
     return { hostId: p.serverId, message: { agentId: p.agentId, ids: [p.messageId], text: p.message, sentAt: p.timestamp, files: [...named(p.images), ...named(p.attachments)] } };
   }

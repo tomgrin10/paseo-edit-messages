@@ -6,7 +6,7 @@ export interface QueueItem { id: string; text: string; enqueuedAt: string; attac
 /** The few calls to Paseo and to our host part, so tests can stand in for them. */
 export interface Host {
   send(agentId: string, text: string, options: { messageId: string; activeTurnBehavior: Behavior; attachments?: unknown[]; providerSwitch?: unknown }): Promise<void>;
-  tail(agentId: string): Promise<{ timestamp: string; item: { type: string; text?: string; messageId?: string; clientMessageId?: string; images?: { fileName: string }[] } }[]>;
+  tail(agentId: string): Promise<{ timestamp: string; item: { type: string; text?: string; messageId?: string; clientMessageId?: string; images?: { fileName: string }[]; author?: unknown } }[]>;
   queue(agentId: string): Promise<QueueItem[]>;
   withdraw(agentId: string, id: string): Promise<QueueItem | null>;
   save(correction: Correction): Promise<Correction[]>;
@@ -89,6 +89,8 @@ export class Actions {
       if (item.type !== "user_message") continue;
       const ids = [...new Set([item.messageId, item.clientMessageId].filter((id) => id !== undefined))];
       if (ids.some((id) => this.#store.byId(id))) continue;
+      // Every message a person sends carries their name; what a plugin wrote or brought in (from Slack, say) has none. Never reach past it to an older one.
+      if (!item.author) throw new Error("The last message here came in through a plugin, so there is nothing of yours to correct.");
       return ids.length ? { agentId, ids, text: item.text ?? "", sentAt: Date.parse(timestamp), files: (item.images ?? []).map((i) => i.fileName || "image") } : null;
     }
     return null;

@@ -87,7 +87,7 @@ test("a waiting message taken back is gone, and Undo puts it back", async (t) =>
 test("it left the queue while the box was open: a correction for that very message, or a plain error", async (t) => {
   clock(t); const w = world(), { actions } = w.app(); w.queue.push(queued("q1", "Deploy the build to staging and test it")); const m = (await actions.last("a"))!; w.queue.length = 0;
   await assert.rejects(actions.edit(m, "x"), /sending this message right now/); assert.equal(w.sent.length, 0);
-  w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", text: m.text, clientMessageId: "q1", messageId: "p1" } });
+  w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: {}, text: m.text, clientMessageId: "q1", messageId: "p1" } });
   await actions.edit(m, "Deploy the build to production and test it"); assert.match(w.sent[0].text, /^Correction/); assert.deepEqual(w.saved()[0].of, ["q1", "p1"]);
 });
 test("re-queueing fails: the old message goes back", async (t) => {
@@ -96,8 +96,8 @@ test("re-queueing fails: the old message goes back", async (t) => {
 });
 test("'my last message' is the newest one, never our correction, an agent's queued one, or an older one instead", async (t) => {
   clock(t); const w = world(), { store, actions } = w.app(); const at = new Date(T0).toISOString();
-  w.tail.push({ timestamp: at, item: { type: "user_message", text: "older", messageId: "m0" } }, { timestamp: at, item: { type: "user_message", text: msg().text, messageId: "m1" } });
-  await actions.edit(msg(), "Something else entirely, please"); w.tail.push({ timestamp: at, item: { type: "user_message", text: w.sent[0].text, messageId: w.sent[0].id } });
+  w.tail.push({ timestamp: at, item: { type: "user_message", author: {}, text: "older", messageId: "m0" } }, { timestamp: at, item: { type: "user_message", author: {}, text: msg().text, messageId: "m1" } });
+  await actions.edit(msg(), "Something else entirely, please"); w.tail.push({ timestamp: at, item: { type: "user_message", author: {}, text: w.sent[0].text, messageId: w.sent[0].id } });
   w.queue.push(queued("q1", "from an agent", { sender: { kind: "agent_message" } }));
   assert.deepEqual((await actions.last("a"))!.ids, ["m1"]);
   await actions.runOnLast("a", "take-back"); w.told();
@@ -106,4 +106,9 @@ test("'my last message' is the newest one, never our correction, an agent's queu
 test("rows are asked for again only when a row starts or stops being ours", async (t) => {
   clock(t); const w = world(), { store, actions } = w.app(); let n = 0; store.onRows(() => n++);
   await actions.takeBack(msg()); assert.equal(n, 1); w.told(); assert.equal(store.of("m1")?.state, "sent"); assert.equal(n, 1);
+});
+test("a message a plugin wrote or brought in is never yours, and never makes room for an older one", async (t) => {
+  clock(t); const w = world(), { store, actions } = w.app(), at = new Date(T0).toISOString();
+  w.tail.push({ timestamp: at, item: { type: "user_message", author: {}, text: "mine", messageId: "m0" } }, { timestamp: at, item: { type: "user_message", text: "from Slack", messageId: "m1" } });
+  await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /came in through a plugin/); assert.equal(w.saved().length, 0);
 });

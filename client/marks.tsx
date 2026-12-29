@@ -1,7 +1,7 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import { useState, useSyncExternalStore } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { z } from "zod";
 import { shownTime } from "../shared/words.ts";
 import { binIcon, clipIcon, pencilIcon } from "./icons.ts";
@@ -12,6 +12,10 @@ import type { Message, Store } from "./store.ts";
 export const oldSchema = z.object({ ids: z.array(z.string()), text: z.string(), images: z.array(z.object({ name: z.string(), path: z.string() })) });
 
 export const lineSchema = z.object({ id: z.string() });
+
+/** Hebrew and Arabic go their own way, line by line, also inside an English sentence. Phones do this by themselves. */
+export const ownDirection = (Platform.OS === "web" ? { unicodeBidi: "plaintext", textAlign: "start" } : {}) as object;
+const apart = (Platform.OS === "web" ? { unicodeBidi: "plaintext" } : {}) as object;
 
 export function marks(store: Store, actions: Actions) {
   const takeBack = (m: Message) => actions.takeBack(m).catch((error) => store.set({ problem: { agentId: m.agentId, text: String((error as Error)?.message ?? error) } }));
@@ -30,7 +34,7 @@ export function marks(store: Store, actions: Actions) {
         <View style={{ maxWidth: "100%", backgroundColor: c.surface2, borderRadius: 16, borderTopRightRadius: 4, padding: 16 }}>
           {pictures.map((p, i) => <View key={`${i}${p.name}`} accessibilityLabel={p.name} style={{ opacity: 0.6, marginBottom: 8, width: 240, maxWidth: "100%" }}><Markdown>{p.markdown}</Markdown></View>)}
           {named.map((f, i) => <View key={`${i}${f}`} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}><Icon icon={clipIcon} size={14} color={c.foregroundMuted} /><Text style={{ color: c.foregroundMuted, fontSize: 13 }}>{f}</Text></View>)}
-          <Text selectable style={{ color: c.foregroundMuted, fontSize: size, lineHeight: Math.round(size * 1.4) }}>{d.text}</Text>
+          <Text selectable style={{ color: c.foregroundMuted, fontSize: size, lineHeight: Math.round(size * 1.4), ...ownDirection }}>{d.text}</Text>
         </View>
         <View style={{ height: 24, marginTop: 8, flexDirection: "row", alignItems: "center", gap: 8 }}>
           {edited ? <>{icon(pencilIcon, "Edit message", () => store.set({ editing: message() }))}{icon(binIcon, "Take back message", () => void takeBack(message()))}</> : null}
@@ -45,12 +49,12 @@ export function marks(store: Store, actions: Actions) {
   function CorrectionLine({ item, theme }: PluginTimelineItemProps<z.output<typeof lineSchema>>) {
     const d = useSyncExternalStore(store.subscribe, () => store.byId(item.data.id));
     if (!d) return null;
-    const c = theme.colors, when = shownTime(new Date(d.sentAt), new Date()), strong = { color: c.foreground };
+    const c = theme.colors, when = shownTime(new Date(d.sentAt), new Date()), strong = { color: c.foreground, ...apart };
     return <View testID="edit-messages-line" style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginVertical: 16 }}>
       <View style={{ height: 19, justifyContent: "center" }}><Icon icon={d.kind === "edit" ? pencilIcon : binIcon} size={14} color={c.foregroundMuted} /></View>
       <Text selectable style={{ color: c.foregroundMuted, fontSize: 13, lineHeight: 19, flexShrink: 1 }}>
         {d.kind === "take-back" ? `You took back your message from ${when}`
-          : d.from !== undefined ? <>{`You edited your message from ${when}: `}<Text style={{ textDecorationLine: "line-through" }}>{d.from}</Text>{" → "}<Text style={strong}>{d.to}</Text></>
+          : d.from !== undefined ? <>{`You edited your message from ${when}: `}<Text style={{ textDecorationLine: "line-through", ...apart }}>{d.from}</Text>{" → "}<Text style={strong}>{d.to}</Text></>
           : <>{`You edited your message from ${when}: `}<Text style={strong}>{d.text}</Text></>}
       </Text>
     </View>;
