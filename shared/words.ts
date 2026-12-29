@@ -46,7 +46,8 @@ export function smallChange(before: string, after: string): SmallChange | null {
   return { from: strip(phrase), to: strip(to.join(" ")) };
 }
 
-export interface Original { text: string; sentAt: Date; files?: readonly string[] }
+/** `before`: what the agent goes by now, when the message was edited already. */
+export interface Original { text: string; before?: string; sentAt: Date; files?: readonly string[] }
 
 function which(message: Original, now: Date): string {
   const words = firstWords(message.text);
@@ -59,7 +60,7 @@ function filesLine(files: readonly string[] | undefined): string {
 }
 
 export function editWords(message: Original, next: string, now: Date): string {
-  const change = smallChange(message.text, next);
+  const change = smallChange(message.before ?? message.text, next);
   if (change) return `Correction to ${which(message, now)}: I wrote "${change.from}", I meant "${change.to}". The rest stays the same.${filesLine(message.files)}`;
   return `Correction to ${which(message, now)}.${filesLine(message.files)} Use this instead:\n\n${next.trim()}`;
 }

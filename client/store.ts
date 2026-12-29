@@ -1,28 +1,60 @@
-// PROTOTYPE: corrections live in memory only. Step 2 keeps them on the host.
-export interface Message { agentId: string; key: string; text: string; sentAt: number; files: string[] }
-export type Mark =
-  | { kind: "edited"; at: number; original: Message }
-  | { kind: "taking-back"; at: number; original: Message }
-  | { kind: "taken-back"; at: number; original: Message };
-export interface Correction { kind: "edit" | "take-back"; sentAt: number; from?: string; to?: string; text?: string }
+import type { Correction } from "../shared/contract.ts";
 
-const marks = new Map<string, Mark>();
-const corrections = new Map<string, Correction>();
-const listeners = new Set<() => void>();
-let editing: Message | null = null;
-let pending: Message | null = null;
-let redraw = () => {};
+/** A message a person sent, as found behind a row, in the history or in Paseo's queue. */
+export interface Message {
+  agentId: string;
+  ids: string[];
+  text: string;
+  sentAt: number;
+  files: string[];
+  /** Still waiting in Paseo's queue under ids[0]: it can really be changed. */
+  queued?: boolean;
+}
+/** What the end of the chat offers to undo, when the message itself may be off screen. */
+export interface Offer { agentId: string; label: string; undo(): void }
 
-export const store = {
-  mark: (key: string | undefined) => (key ? marks.get(key) : undefined),
-  correction: (text: string) => corrections.get(text),
-  editing: () => editing,
-  /** A take-back started from a command: its message may be off screen, so Undo also shows at the end of the chat. */
-  pending: () => pending,
-  setPending(message: Message | null) { pending = message; listeners.forEach((l) => l()); },
-  subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; },
-  onMarks(fn: () => void) { redraw = fn; },
-  edit(message: Message | null) { editing = message; listeners.forEach((l) => l()); },
-  setMark(key: string, mark: Mark | null) { if (mark) marks.set(key, mark); else marks.delete(key); redraw(); },
-  addCorrection(words: string, c: Correction) { corrections.set(words, c); },
-};
+export class Store {
+  #saved: Correction[] = [];
+  /** Ours, until the host's list has them. */
+  #local = new Map<string, Correction>();
+  #byId = new Map<string, Correction>();
+  #latest = new Map<string, Correction>();
+  #shape = "";
+  #listeners = new Set<() => void>();
+  #onRows: () => void = () => {};
+  #hosts = new Map<string, string>();
+  editing: Message | null = null;
+  offer: Offer | null = null;
+  problem: { agentId: string; text: string } | null = null;
+
+  subscribe = (listener: () => void) => { this.#listeners.add(listener); return () => { this.#listeners.delete(listener); }; };
+  /** Called when a row starts or stops being ours, not when a mark only changes its words. */
+  onRows(fn: () => void) { this.#onRows = fn; }
+
+  get size() { return this.#byId.size; }
+  all(): Correction[] { return [...this.#byId.values()]; }
+  byId(id: string | undefined): Correction | undefined { return id === undefined ? undefined : this.#byId.get(id); }
+  /** The newest correction of a message. */
+  of(...ids: (string | undefined)[]): Correction | undefined { for (const id of ids) { const c = id === undefined ? undefined : this.#latest.get(id); if (c) return c; } return undefined; }
+
+  setSaved(list: Correction[]) { this.#saved = list; this.#index(); }
+  setLocal(id: string, correction: Correction | null) { if (correction) this.#local.set(id, correction); else this.#local.delete(id); this.#index(); }
+
+  chatShown(agentId: string, hostId: string) { this.#hosts.set(agentId, hostId); }
+  /** Whether this plugin's own host shows this chat. The same agent id on another host is another plugin's business. */
+  ours(agentId: string, hostId: unknown): boolean { return this.#hosts.get(agentId) === hostId; }
+
+  set(patch: Partial<Pick<Store, "editing" | "offer" | "problem">>) { Object.assign(this, patch); this.#tell(); }
+  #tell() { for (const listener of [...this.#listeners]) listener(); }
+
+  #index() {
+    this.#byId = new Map([...this.#saved.map((c) => [c.id, c] as const), ...this.#local]);
+    this.#latest = new Map();
+    for (const c of [...this.#byId.values()].sort((a, b) => a.at - b.at)) for (const id of c.of) this.#latest.set(id, c);
+    const shape = [...this.#byId.keys(), "|", ...this.#latest.keys()].sort().join(" ");
+    const moved = shape !== this.#shape;
+    this.#shape = shape;
+    if (moved) this.#onRows();
+    this.#tell();
+  }
+}

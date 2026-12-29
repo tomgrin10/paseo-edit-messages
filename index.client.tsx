@@ -1,35 +1,63 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { connect, lastMessage, takeBack } from "./client/actions";
-import { EditBox } from "./client/edit-box";
-import { CorrectionLine, correctionSchema, markSchema, OldMessage } from "./client/marks";
-import { startRowButtons } from "./client/row-buttons";
-import { store, type Message } from "./client/store";
+import { Actions, type Host, type QueueItem } from "./client/actions.ts";
+import { editBox } from "./client/edit-box.tsx";
+import { lineSchema, marks, oldSchema } from "./client/marks.tsx";
+import { startRowButtons } from "./client/row-buttons.ts";
+import { Store } from "./client/store.ts";
+import { removeCorrection, saveCorrection, watchCorrections } from "./shared/contract.ts";
+
+/** The person's own choice for a message to a working agent, which the web and desktop app keep here. Steer is Paseo's default. */
+function sendBehavior(): "steer" | "interrupt" | "queue" {
+  try {
+    const chosen = (JSON.parse(globalThis.localStorage?.getItem("@paseo:app-settings") ?? "{}") as { sendBehavior?: string }).sendBehavior;
+    if (chosen === "interrupt" || chosen === "queue") return chosen;
+  } catch { /* the default */ }
+  return "steer";
+}
 
 export default function contribute(client: PluginClientContext) {
-  connect(client);
-  client.addTimelineRenderer({ kind: "old-message", version: 1, schema: markSchema, Component: OldMessage });
-  client.addTimelineRenderer({ kind: "correction", version: 1, schema: correctionSchema, Component: CorrectionLine });
-  client.addChatFooterItem({ id: "edit-box", Component: EditBox });
-  // One lookup per message; only corrected ones come back as our rows.
-  const register = () => client.addTimelineTransformer({
-    id: "corrected", query: { itemType: "user_message" },
-    transform({ item }) {
-      const mark = store.mark(item.messageId);
-      if (mark) return { items: [{ type: "plugin", kind: "old-message", version: 1, data: { kind: mark.kind, key: mark.original.key, text: item.text, sentAt: mark.original.sentAt, files: mark.original.files } }] };
-      const correction = store.correction(item.text);
-      if (correction) return { items: [{ type: "plugin", kind: "correction", version: 1, data: { ...correction } }] };
-      return undefined;
-    },
+  const agent = (id: string) => client.paseo.agents.ref(id);
+  const host: Host = {
+    send: (id, text, options) => agent(id).send(text, options as Parameters<ReturnType<typeof agent>["send"]>[1]),
+    tail: async (id) => (await agent(id).timeline.refetch({ direction: "tail", limit: 200 })).entries as Awaited<ReturnType<Host["tail"]>>,
+    queue: async (id) => (await agent(id).queue.list()).items as QueueItem[],
+    withdraw: async (id, messageId) => { const r = await agent(id).queue.withdraw(messageId); return r.withdrawn ? (r.item as QueueItem) : null; },
+    save: async (correction) => (await client.rpc(saveCorrection, correction)).corrections,
+    remove: async (id) => (await client.rpc(removeCorrection, { id })).corrections,
+    behavior: sendBehavior,
+  };
+  const store = new Store(), actions = new Actions(store, host), { OldMessage, CorrectionLine } = marks(store, actions);
+
+  client.addTimelineRenderer({ kind: "old-message", version: 1, schema: oldSchema, Component: OldMessage });
+  client.addTimelineRenderer({ kind: "correction", version: 1, schema: lineSchema, Component: CorrectionLine });
+  client.addChatFooterItem({ id: "edit-box", Component: editBox(store, actions) });
+
+  // Only there while there are corrections: with none, Paseo has nothing to ask us about any message.
+  let remove: (() => void) | null = null;
+  store.onRows(() => {
+    remove?.(); remove = null;
+    if (!store.size) return;
+    remove = client.addTimelineTransformer({
+      id: "corrected", query: { itemType: "user_message" },
+      transform({ item }) {
+        const line = store.byId(item.messageId) ?? store.byId(item.clientMessageId);
+        if (line) return { items: [{ type: "plugin", kind: "correction", version: 1, data: { id: line.id } }] };
+        const mark = store.of(item.messageId, item.clientMessageId);
+        if (!mark) return undefined;
+        return { items: [{ type: "plugin", kind: "old-message", version: 1, data: { ids: mark.of, text: item.text, images: (item.images ?? []).map((i) => i.fileName || "image") } }] };
+      },
+    });
   });
-  let remove = register();
-  store.onMarks(() => { remove(); remove = register(); });
-  for (const [id, title, icon, name, run] of [
-    ["edit-last", "Edit my last message", "Pencil", "edit-last", (m: Message) => store.edit(m)],
-    ["take-back-last", "Take back my last message", "Trash2", "take-back-last", (m: Message) => takeBack(m, true)],
-  ] as const) {
-    client.addCommandCenterItem({ id, title, icon, context: "agent", onSelect: async ({ agent }) => { const m = await lastMessage(agent.id); if (m) run(m); } });
-    client.addSlashCommand({ name, description: title, argumentHint: "", context: "agent", onSubmit: async ({ agent }) => { const m = await lastMessage(agent.id); if (m) run(m); } });
+  const watching = client.subscribe(watchCorrections, {}, ({ corrections }) => actions.received(corrections));
+
+  for (const [id, title, icon, kind] of [["edit-last", "Edit my last message", "Pencil", "edit"], ["take-back-last", "Take back my last message", "Trash2", "take-back"]] as const) {
+    client.addCommandCenterItem({ id, title, icon, context: "agent", onSelect: ({ agent }) => actions.runOnLast(agent.id, kind) });
+    client.addSlashCommand({ name: id, description: title, argumentHint: "", context: "agent", onSubmit: ({ agent }) => actions.runOnLast(agent.id, kind) });
   }
-  const stop = startRowButtons({ edit: (m) => store.edit(m), takeBack: (m) => takeBack(m) });
-  return () => { stop(); remove(); };
+  const stopButtons = startRowButtons({
+    ours: (agentId, hostId) => store.ours(agentId, hostId),
+    edit: (m) => store.set({ editing: m }),
+    takeBack: (m) => void actions.takeBack(m).catch((error) => store.set({ problem: { agentId: m.agentId, text: String((error as Error)?.message ?? error) } })),
+  });
+  return () => { stopButtons(); watching(); actions.stop(); remove?.(); };
 }
