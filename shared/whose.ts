@@ -1,19 +1,17 @@
 /**
- * Whose words a message holds.
- *
- * Paseo names the person behind everything an app, a phone or their own connection sends (`author`), and nobody behind what
- * a plugin sends from the host. Two things it can't say, the message's own id does:
+ * Whose words a message holds. Only the message's own id says it:
+ * - `msg_<time>_…`: typed in Paseo, on any device. The app makes these ids itself.
  * - `by-person:…`: a plugin only passed on what a person wrote here (Defer, for a message sent later).
- * - any other word in front (`slack-…`): a plugin brought it in over the person's own connection, so the name says nothing.
+ *
+ * Paseo's name on a message (`author`) is needed too, but says little: plugins send in the person's name as well, like
+ * "/compact …" or a batch of tasks. Their ids are a plain UUID, which Paseo gives to every message sent without one.
  */
 export const BY_PERSON = "by-person:";
 const TYPED_IN_PASEO = /^msg_\d+_/;
-const PLAIN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function isYours(message: { author?: unknown; clientMessageId?: unknown }): boolean {
   const id = message.clientMessageId;
-  if (typeof id !== "string") return !!message.author;
-  return id.startsWith(BY_PERSON) || (!!message.author && (TYPED_IN_PASEO.test(id) || PLAIN.test(id)));
+  return typeof id === "string" && (id.startsWith(BY_PERSON) || (!!message.author && TYPED_IN_PASEO.test(id)));
 }
 
 /** A waiting message has no name on it at all, so only an id that says it counts. */

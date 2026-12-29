@@ -1,7 +1,7 @@
 # Edit Messages for Paseo
 
 - **A wrong message is impossible**: icons and commands act only on a message that is surely the person's own. When not sure, no icons (`tests/row.test.ts`), and a command says why instead of picking an older message.
-- **Whose words**: `shared/whose.ts`, one rule for icons and commands. A plugin that passes on a person's own words says so in the message id (`by-person:…`).
+- **Whose words**: `shared/whose.ts`, one rule for icons and commands: only an id Paseo's app makes (`msg_…`) or one that says so (`by-person:…`). The name on a message is not enough: plugins send in the person's name too, with a plain UUID. `tests/whose.test.ts` lists every known form; a new one goes there first.
 - **Nothing while nothing happens**: no timer, observer or scan in the app. One pointer and one focus listener. The timeline transformer exists only while there are corrections, because Paseo copies every chat item once any plugin has one.
 - Icons are markup (`client/icons.ts`), never names: the first icon by name loads Paseo's whole catalog.
 - The host decides about take-backs (`server/take-backs.ts`): it holds the Undo time and tells the agent. The app only asks.

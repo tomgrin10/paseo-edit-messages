@@ -37,7 +37,8 @@ For a bigger one it gets the new text. For a message you took back it is told to
 
 ## Good to know
 
-- Only your own words can be corrected: typed in Paseo or on the phone, spoken with Dictation, sent from Send to Paseo, or sent later with Defer 4.3.7 or newer. Not what another agent, a schedule or a plugin wrote.
+- Only your own words can be corrected: typed in Paseo, on the computer or the phone, or sent later with Defer 4.3.7 or newer. Not what another agent, a schedule, Slack or a plugin wrote, also when it was sent in your name.
+- Not yet: messages you spoke with Dictation, or sent from Send to Paseo or the command line. Paseo can't tell them from a plugin's own messages until those say that a person wrote them.
 - If a Paseo update changes how a message is built, the two icons stay away and the commands keep working.
 - Other plugins that draw messages keep working next to it. Tried with Chat Polish, RTL text, Slack for Paseo and Follow-up.
 
