@@ -24,7 +24,8 @@ export class Store {
   #onRows: () => void = () => {};
   #hosts = new Map<string, string>();
   editing: Message | null = null;
-  offer: Offer | null = null;
+  /** Never changed in place: the chat compares the list itself. */
+  offers: readonly Offer[] = [];
   problem: { agentId: string; text: string } | null = null;
 
   subscribe = (listener: () => void) => { this.#listeners.add(listener); return () => { this.#listeners.delete(listener); }; };
@@ -44,7 +45,10 @@ export class Store {
   /** Whether this plugin's own host shows this chat. The same agent id on another host is another plugin's business. */
   ours(agentId: string, hostId: unknown): boolean { return this.#hosts.get(agentId) === hostId; }
 
-  set(patch: Partial<Pick<Store, "editing" | "offer" | "problem">>) { Object.assign(this, patch); this.#tell(); }
+  set(patch: Partial<Pick<Store, "editing" | "problem">>) { Object.assign(this, patch); this.#tell(); }
+  offer(offer: Offer) { this.offers = [...this.offers, offer]; this.#tell(); }
+  /** `now`: what it says instead, when it can't go yet. */
+  settle(offer: Offer, now?: Offer) { if (!this.offers.includes(offer)) return; this.offers = this.offers.flatMap((o) => (o === offer ? (now ? [now] : []) : [o])); this.#tell(); }
   #tell() { for (const listener of [...this.#listeners]) listener(); }
 
   #index() {

@@ -1,6 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { there } from "./server/chats.ts";
 import { Corrections } from "./server/corrections.ts";
 import { TakeBacks } from "./server/take-backs.ts";
 import { correctionSchema, holdTakeBack, saveCorrection, undoTakeBack, watchCorrections, type Correction } from "./shared/contract.ts";
@@ -20,8 +21,12 @@ export default function contribute(server: PluginServerContext) {
 
   // The plugin itself may do anything on this host; a caller only with chats they can see themselves.
   type Caller = { paseo: typeof server.paseo };
-  const sees = async ({ paseo }: Caller, agentId: string) => (await paseo.agents.ref(agentId).refresh().catch(() => null)) !== null;
-  const own = async (caller: Caller, agentId: string) => { await loaded; if (!(await sees(caller, agentId))) throw new Error("This chat isn't there for you."); };
+  const sees = ({ paseo }: Caller, agentId: string) => there(paseo, agentId).catch(() => false);
+  const own = async ({ paseo }: Caller, agentId: string) => {
+    await loaded;
+    const seen = await there(paseo, agentId).catch((error) => { throw new Error(`Paseo couldn't look up this chat: ${String((error as Error)?.message ?? error)}`); });
+    if (!seen) throw new Error("This chat isn't there for you.");
+  };
 
   server.handle(watchCorrections, async (_input, { push, signal, ...caller }) => {
     await loaded;
@@ -50,7 +55,7 @@ export default function contribute(server: PluginServerContext) {
   });
 
   // Paseo tells nobody when a chat is deleted, so look when one is archived and at the start. No timer; no corrections, no call.
-  const sweep = () => void loaded.then(() => store.sweep(async (id) => (await server.paseo.agents.ref(id).refresh()) === null)).catch((error) => log(`cleaning up: ${String((error as Error)?.message ?? error)}`));
+  const sweep = () => void loaded.then(() => store.sweep(async (id) => !(await there(server.paseo, id)))).catch((error) => log(`cleaning up: ${String((error as Error)?.message ?? error)}`));
   sweep();
   server.addHook("agent.archive.after", async () => { sweep(); });
   return () => { takeBacks.stop(); };

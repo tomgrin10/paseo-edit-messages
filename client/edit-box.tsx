@@ -49,16 +49,16 @@ export const editBox = (store: Store, actions: Actions) => function EditBox({ ag
   store.chatShown(agentId, host.id);
   const mine = <T extends { agentId: string }>(value: T | null) => (value?.agentId === agentId ? value : null);
   const message = useSyncExternalStore(store.subscribe, () => mine(store.editing));
-  const offer = useSyncExternalStore(store.subscribe, () => mine(store.offer));
+  const offers = useSyncExternalStore(store.subscribe, () => store.offers).filter((o) => o.agentId === agentId);
   const problem = useSyncExternalStore(store.subscribe, () => mine(store.problem));
   const toast = useToast();
   useEffect(() => { if (problem) { toast.error(problem.text); store.set({ problem: null }); } }, [problem]);
   const close = () => store.set({ editing: null });
   return <>
-    {offer ? <View testID="edit-messages-offer" style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, paddingTop: 24, paddingBottom: 8, paddingRight: 8 }}>
+    {offers.map((offer, i) => <View key={i} testID="edit-messages-offer" style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, paddingTop: 24, paddingBottom: 8, paddingRight: 8 }}>
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13 }}>{offer.label}</Text>
       {offer.undo ? <Pressable accessibilityRole="button" hitSlop={12} onPress={offer.undo}><Text style={{ color: theme.colors.foreground, fontSize: 13, fontWeight: "600" }}>Undo</Text></Pressable> : null}
-    </View> : null}
+    </View>)}
     {message ? <Modal open title={message.queued ? "Edit your waiting message" : `Edit your message from ${shownTime(new Date(message.sentAt), new Date())}`} icon={<Icon icon={pencilIcon} size={18} color={theme.colors.foreground} />} onOpenChange={(open) => { if (!open) close(); }}>
       <Modal.Content><Body key={message.ids[0]} message={message} theme={theme} compact={layout.compact} close={close} actions={actions} /></Modal.Content>
     </Modal> : null}

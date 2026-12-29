@@ -24,12 +24,24 @@ const NOT_YOURS = {
   schedule: "The last message here came from a schedule, so there is nothing of yours to correct.",
   plugin: "The last message here came in through a plugin, so there is nothing of yours to correct.",
 };
+const LAST_IN_LINE = "Your waiting message is now last in line";
+/** A waiting message that is being changed: what it was, and every text it got since, oldest first. */
+interface Changing { item: QueueItem; tries: { id: string; text: string }[] }
+
+/** How a waiting message goes into the queue again: with its files and its provider switch. Paseo only adds at the end. */
+function again(item: QueueItem) {
+  const s = item.providerSwitch;
+  return { activeTurnBehavior: "queue" as const, ...(item.attachments?.length ? { attachments: item.attachments } : {}),
+    ...(s ? { providerSwitch: { provider: s.provider, ...(s.model ? { model: s.model } : {}), ...(s.modeId ? { modeId: s.modeId } : {}), ...(s.thinkingOptionId ? { thinkingOptionId: s.thinkingOptionId } : {}), ...(s.providerOptions ? { options: s.providerOptions } : {}) } } : {}) };
+}
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export class Actions {
   #store: Store; #host: Host;
   /** Take-backs on their way to the host. An Undo waits for that, so it can't arrive first. */
   #holding = new Map<string, Promise<void>>();
+  /** Waiting messages that are being changed, under every id they have in the queue meanwhile. */
+  #changing = new Map<string, Changing>();
   constructor(store: Store, host: Host) { this.#store = store; this.#host = host; }
 
   /** The text the agent goes by now: the newest edit of it, or the message itself. */
@@ -37,9 +49,10 @@ export class Actions {
 
   async edit(m: Message, next: string): Promise<void> {
     if (m.queued) {
-      const item = await this.#host.withdraw(m.agentId, m.ids[0]);
-      if (item) return this.#requeue(m.agentId, item, next);
-      m = await this.#delivered(m);
+      const left = await this.#change(m, next);
+      // Null: changed. The same text: an earlier try got through after all.
+      if (!left || left.text.trim() === next.trim()) return;
+      m = left;
     }
     const id = newId(), before = this.current(m), small = smallChange(before, next);
     const correction: Correction = { id, agentId: m.agentId, of: m.ids, kind: "edit", state: "sent", at: this.#now(m), sentAt: m.sentAt, text: next.trim(), ...small, files: m.files };
@@ -54,26 +67,27 @@ export class Actions {
   /** Dims the message at once and tells the agent when the Undo time is over. `offer`: also show the Undo at the end of the chat. */
   async takeBack(m: Message, offer = false): Promise<void> {
     if (m.queued) {
-      const item = await this.#host.withdraw(m.agentId, m.ids[0]);
-      if (item) return this.#offer(m.agentId, "Waiting message taken back", () => void this.#requeue(m.agentId, item, item.text).catch((error) => this.#problem(m.agentId, `Your message couldn't be put back: ${reason(error)}`)));
-      m = await this.#delivered(m);
+      const left = await this.#withdraw(m);
+      if (!left) return;
+      m = left;
     }
     if (this.#store.of(...m.ids)?.kind === "take-back") return;
     const words = takeBackWords({ text: m.text, sentAt: new Date(m.sentAt), files: m.files }, new Date());
     const correction: Correction = { id: newId(), agentId: m.agentId, of: m.ids, kind: "take-back", state: "pending", at: this.#now(m), sentAt: m.sentAt, files: m.files, words, behavior: this.#host.behavior() };
     this.#store.setLocal(correction.id, correction);
-    if (offer) this.#offer(m.agentId, `Message from ${shownTime(new Date(m.sentAt), new Date())} taken back`, () => void this.undo(correction.id));
+    const line = offer ? this.#offer(m.agentId, `Message from ${shownTime(new Date(m.sentAt), new Date())} taken back`, () => void this.undo(correction.id)) : null;
+    if (line) this.#lines.set(correction.id, line);
     const holding = this.#host.hold(correction).then((list) => this.#store.setSaved(list));
     this.#holding.set(correction.id, holding.catch(() => undefined));
     try { await holding; }
-    catch (error) { this.#store.set({ offer: null }); throw new Error(`Your message is not taken back: ${reason(error)}`); }
+    catch (error) { this.#unline(correction.id); throw new Error(`Your message is not taken back: ${reason(error)}`); }
     finally { this.#holding.delete(correction.id); this.#store.setLocal(correction.id, null); }
   }
 
   async undo(id: string): Promise<void> {
     const correction = this.#store.byId(id);
     if (!correction) return;
-    this.#store.set({ offer: null });
+    this.#unline(id);
     try {
       await this.#holding.get(id);
       const { undone, corrections } = await this.#host.undo(id);
@@ -123,11 +137,16 @@ export class Actions {
 
   #problem(agentId: string, text: string) { this.#store.set({ problem: { agentId, text } }); }
 
-  #offer(agentId: string, label: string, undo?: () => void) {
-    const offer: Offer = { agentId, label, ...(undo ? { undo: () => { if (this.#store.offer === offer) { this.#store.set({ offer: null }); undo(); } } } : {}) };
-    this.#store.set({ offer });
-    setTimeout(() => { if (this.#store.offer === offer) this.#store.set({ offer: null }); }, UNDO_MS);
+  /** Goes away by itself after the Undo time. */
+  #offer(agentId: string, label: string, undo?: () => void): Offer {
+    const offer: Offer = { agentId, label, ...(undo ? { undo } : {}) };
+    this.#store.offer(offer);
+    setTimeout(() => this.#store.settle(offer), UNDO_MS);
+    return offer;
   }
+  /** The Undo line of a take-back the host holds. */
+  #lines = new Map<string, Offer>();
+  #unline(id: string) { const line = this.#lines.get(id); if (line) this.#store.settle(line); this.#lines.delete(id); }
 
   async #keep(correction: Correction) {
     this.#store.setLocal(correction.id, correction);
@@ -136,24 +155,99 @@ export class Actions {
     } catch (error) { this.#problem(correction.agentId, `The agent has the correction, but its mark won't survive a reload: ${reason(error)}`); }
   }
 
-  /** Back into the queue with its new text, its files and its provider switch. If that fails the old one goes back. Paseo only adds at the end, so say so when that changed the order. */
-  async #requeue(agentId: string, item: QueueItem, text: string) {
-    const behind = (await this.#host.queue(agentId)).some((q) => Date.parse(q.enqueuedAt) > Date.parse(item.enqueuedAt));
-    const s = item.providerSwitch;
-    const options = { activeTurnBehavior: "queue" as const, ...(item.attachments?.length ? { attachments: item.attachments } : {}),
-      ...(s ? { providerSwitch: { provider: s.provider, ...(s.model ? { model: s.model } : {}), ...(s.modeId ? { modeId: s.modeId } : {}), ...(s.thinkingOptionId ? { thinkingOptionId: s.thinkingOptionId } : {}), ...(s.providerOptions ? { options: s.providerOptions } : {}) } } : {}) };
-    try { await this.#host.send(agentId, text.trim() || text, { ...options, messageId: BY_PERSON + newId() }); }
-    catch (error) {
-      if (text !== item.text) await this.#host.send(agentId, item.text, { ...options, messageId: BY_PERSON + newId() });
-      throw error;
+  /**
+   * Changes a message that still waits. The new one goes in first and the old one comes out after it, so wherever this
+   * stops the message is in the queue, at worst twice; doing it again picks up there. Null when done, or the message as the agent got it.
+   */
+  async #change(m: Message, next: string): Promise<Message | null> {
+    const { agentId } = m, text = next.trim() || next, before = this.#changing.get(m.ids[0]);
+    const list = await this.#host.queue(agentId), ids = before?.tries.map((t) => t.id) ?? [m.ids[0]];
+    const waiting = list.filter((q) => ids.includes(q.id));
+    if (waiting.some((q) => q.state !== "queued")) throw new Error(SENDING);
+    if (!waiting.length) return this.#left(m, ids);
+    const now: Changing = before ?? { item: waiting[0], tries: [{ id: m.ids[0], text: waiting[0].text }] };
+    let put = now.tries.at(-1)!;
+    if (put.text !== text) { put = { id: BY_PERSON + newId(), text }; now.tries.push(put); this.#changing.set(put.id, now); }
+    this.#changing.set(m.ids[0], now);
+    // The same id every time, so Paseo takes a message it already has only once.
+    if (put.id !== m.ids[0] && !waiting.some((q) => q.id === put.id)) await this.#host.send(agentId, text, { ...again(now.item), messageId: put.id });
+    const others = now.tries.filter((t) => t !== put), out: string[] = [];
+    try { for (const t of others) if (await this.#host.withdraw(agentId, t.id)) out.push(t.id); }
+    catch (error) { throw new Error(`Your new text is in the queue, but the old one may still be there too. Save again to finish. ${reason(error)}`); }
+    // One that neither came out now nor in an earlier try went to the agent meanwhile.
+    if (others.some((t) => !out.includes(t.id))) {
+      const left = await this.#find(agentId, others.map((t) => t.id));
+      if (left) {
+        const unsent = await this.#host.withdraw(agentId, put.id);
+        this.#settle(now);
+        // Both went out: the newer text came last, so the agent already goes by it.
+        return unsent ? { ...left, agentId } : null;
+      }
+      if (others.some((t) => waiting.some((q) => q.id === t.id) && !out.includes(t.id))) throw new Error(SENDING);
     }
-    if (behind) this.#offer(agentId, "Your waiting message is now last in line");
+    this.#settle(now);
+    if (list.some((q) => !ids.includes(q.id) && Date.parse(q.enqueuedAt) > Date.parse(now.item.enqueuedAt))) this.#offer(agentId, LAST_IN_LINE);
+    return null;
   }
 
-  /** It left the queue while the box was open: find it in the chat, by its id only. */
-  async #delivered(m: Message): Promise<Message> {
-    const entry = (await this.#host.tail(m.agentId)).find(({ item }) => item.type === "user_message" && (item.messageId === m.ids[0] || item.clientMessageId === m.ids[0]));
-    if (!entry) throw new Error(SENDING);
-    return { ...m, queued: false, ids: [...new Set([m.ids[0], entry.item.messageId, entry.item.clientMessageId].filter((id) => id !== undefined))], sentAt: Date.parse(entry.timestamp), files: (entry.item.images ?? []).map((i) => i.fileName || "image") };
+  /** Takes a waiting message out of the queue and offers it back. Null when done, or the message as the agent got it. */
+  async #withdraw(m: Message): Promise<Message | null> {
+    const changing = this.#changing.get(m.ids[0]), ids = changing?.tries.map((t) => t.id) ?? [m.ids[0]];
+    // Known before it leaves: when the answer gets lost, this is all there is of it.
+    const waiting = (await this.#host.queue(m.agentId)).filter((q) => ids.includes(q.id));
+    if (waiting.some((q) => q.state !== "queued")) throw new Error(SENDING);
+    const item = waiting.at(-1);
+    if (!item) return this.#left(m, ids);
+    let out = 0;
+    try { for (const q of waiting) if (await this.#host.withdraw(m.agentId, q.id)) out++; }
+    catch { this.#takenOut(m.agentId, item, ids, "Paseo didn't answer, so your waiting message may be taken back"); return null; }
+    if (!out) return this.#left(m, ids);
+    if (changing) this.#settle(changing);
+    this.#takenOut(m.agentId, item, ids);
+    return null;
+  }
+
+  /** The Undo of a waiting message. It stays until the message is really back: only here is what it said, with its files and its provider switch. */
+  #takenOut(agentId: string, item: QueueItem, ids: string[], unsure?: string) {
+    const id = BY_PERSON + newId(); let busy = false, line: Offer;
+    const undo = async () => {
+      if (busy) return;
+      busy = true;
+      // From here on it doesn't go away by itself.
+      const kept: Offer = { agentId, label: "Putting your waiting message back…" };
+      this.#store.settle(line, kept); line = kept;
+      try {
+        const list = await this.#host.queue(agentId);
+        const there = list.some((q) => ids.includes(q.id) || q.id === id) || (unsure !== undefined && (await this.#find(agentId, ids)) !== null);
+        if (!there) await this.#host.send(agentId, item.text, { ...again(item), messageId: id });
+        this.#store.settle(line);
+        if (!there && list.some((q) => Date.parse(q.enqueuedAt) > Date.parse(item.enqueuedAt))) this.#offer(agentId, LAST_IN_LINE);
+      } catch (error) {
+        const retry: Offer = { agentId, label: "Your waiting message isn't back yet", undo: () => void undo() };
+        this.#store.settle(line, retry); line = retry; busy = false;
+        this.#problem(agentId, `Your message couldn't be put back: ${reason(error)}. Press Undo again.`);
+      }
+    };
+    if (unsure) { line = { agentId, label: unsure, undo: () => void undo() }; this.#store.offer(line); }
+    else line = this.#offer(agentId, "Waiting message taken back", () => void undo());
+  }
+
+  #settle(changing: Changing) { for (const [id, c] of [...this.#changing]) if (c === changing) this.#changing.delete(id); }
+
+  /** It left the queue while the box was open: the message as the agent got it. */
+  async #left(m: Message, ids: string[]): Promise<Message> {
+    const left = await this.#find(m.agentId, ids);
+    if (!left) throw new Error(SENDING);
+    const changing = this.#changing.get(m.ids[0]);
+    if (changing) this.#settle(changing);
+    return left;
+  }
+
+  /** The newest of these messages in the chat, by its id only. */
+  async #find(agentId: string, ids: string[]): Promise<Message | null> {
+    const entry = (await this.#host.tail(agentId)).findLast(({ item }) => item.type === "user_message" && ids.some((id) => item.messageId === id || item.clientMessageId === id));
+    if (!entry) return null;
+    const { item } = entry, known = [ids.find((id) => item.messageId === id || item.clientMessageId === id), item.messageId, item.clientMessageId];
+    return { agentId, ids: [...new Set(known.filter((id) => id !== undefined))], text: item.text ?? "", sentAt: Date.parse(entry.timestamp), files: (item.images ?? []).map((i) => i.fileName || "image") };
   }
 }

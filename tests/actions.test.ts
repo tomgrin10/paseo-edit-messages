@@ -69,9 +69,9 @@ test("a clock that runs behind doesn't put a take-back before the edit it follow
   await actions.takeBack(msg()); assert.equal(store.of("m1")?.kind, "take-back");
 });
 test("a changed waiting message that lost its place says so, one that was last says nothing", async (t) => {
-  clock(t); const w = world(), { store, actions } = w.app(); w.queue.push(queued("msg_1_q1", "old")); await actions.edit((await actions.last("a"))!, "new"); assert.equal(store.offer, null);
+  clock(t); const w = world(), { store, actions } = w.app(); w.queue.push(queued("msg_1_q1", "old")); await actions.edit((await actions.last("a"))!, "new"); assert.deepEqual(store.offers, []);
   w.queue.push(queued("msg_1_q2", "old")); w.queue.push(queued("msg_1_q3", "from an agent", { sender: { kind: "agent_notification" }, enqueuedAt: new Date(T0 + 5).toISOString() }));
-  await actions.edit((await actions.last("a"))!, "new"); assert.match(store.offer!.label, /now last in line/); assert.equal(store.offer!.undo, undefined);
+  await actions.edit((await actions.last("a"))!, "new"); assert.match(store.offers[0].label, /now last in line/); assert.equal(store.offers[0].undo, undefined);
 });
 test("a waiting message is really changed, files and all, and no correction is sent", async (t) => {
   clock(t); const w = world(), { store, actions } = w.app(), files = [{ type: "text" }];
@@ -82,17 +82,13 @@ test("a waiting message is really changed, files and all, and no correction is s
 test("a waiting message taken back is gone, and Undo puts it back", async (t) => {
   clock(t); const w = world(), { store, actions } = w.app(); w.queue.push(queued("msg_1_q1", "old"));
   await actions.runOnLast("a", "take-back"); assert.equal(w.queue.length, 0); assert.equal(w.sent.length, 0);
-  store.offer!.undo!(); await flush(); assert.deepEqual(w.sent.map((s) => [s.text, s.how]), [["old", "queue"]]);
+  store.offers[0].undo!(); await flush(); assert.deepEqual(w.sent.map((s) => [s.text, s.how]), [["old", "queue"]]);
 });
 test("it left the queue while the box was open: a correction for that very message, or a plain error", async (t) => {
   clock(t); const w = world(), { actions } = w.app(); w.queue.push(queued("msg_1_q1", "Deploy the build to staging and test it")); const m = (await actions.last("a"))!; w.queue.length = 0;
   await assert.rejects(actions.edit(m, "x"), /sending this message right now/); assert.equal(w.sent.length, 0);
   w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: {}, text: m.text, clientMessageId: "msg_1_q1", messageId: "p1" } });
   await actions.edit(m, "Deploy the build to production and test it"); assert.match(w.sent[0].text, /^Correction/); assert.deepEqual(w.saved()[0].of, ["msg_1_q1", "p1"]);
-});
-test("re-queueing fails: the old message goes back", async (t) => {
-  clock(t); let n = 0; const put: string[] = []; const w = world({ send: async (_a, text) => { if (!n++) throw new Error("refused"); put.push(text); } }), { actions } = w.app();
-  w.queue.push(queued("msg_1_q1", "old")); await assert.rejects(actions.edit((await actions.last("a"))!, "new"), /refused/); assert.deepEqual(put, ["old"]);
 });
 test("'my last message' is the newest one, never our correction or an older one instead", async (t) => {
   clock(t); const w = world(), { store, actions } = w.app(); const at = new Date(T0).toISOString();
