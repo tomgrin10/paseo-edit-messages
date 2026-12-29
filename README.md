@@ -1,0 +1,41 @@
+# Edit Messages for Paseo
+
+Edit a message you already sent to an agent, or take it back. The conversation is not rolled back: the agent gets one short correction, and your chat shows what you changed.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/edited-light.png">
+  <img alt="A chat in Paseo. The message about the staging build is dimmed and marked Edited, and a small line below says: You edited your message, staging is crossed out and production stands next to it" src="docs/media/edited-dark.png">
+</picture>
+
+## Use
+
+**On a computer.** Point at one of your messages. A pencil and a bin appear in its row, next to Paseo's own icons.
+
+- **Edit** opens the message in a small box. Ctrl+Enter (⌘+Enter) sends the correction, Esc closes the box and keeps what you typed.
+- **Take back** dims the message at once. You have six seconds to undo it; then the agent is told, even if you closed the app.
+
+**On a phone, or with the keyboard.** Type `/edit-last` or `/take-back-last`. On a computer, Ctrl+Alt+↑ (⌘+⌥+↑) opens your last message; change the keys in **Settings → Shortcuts**.
+
+## What the agent gets
+
+For a small change:
+
+> Correction to my message from 10:40 ("Deploy the new checkout build to staging and…"): I wrote "staging", I meant "production". The rest stays the same.
+
+For a bigger one it gets the new text. For a message you took back it is told to ignore it and to say what it already did because of it. It does not undo work on its own.
+
+- An agent that is working gets the correction the way it gets any message from you: your own setting for messages to a working agent decides.
+- A message that still waits in the queue is really changed or removed, and the agent never hears about it. Paseo can only add at the end of the queue, so if others were waiting behind it, the chat says that yours is now last.
+- Pictures and files stay on the message.
+
+## Good to know
+
+- Only your own words can be corrected: typed in Paseo or on the phone, spoken with Dictation, sent from Send to Paseo, or sent later with Defer 4.3.7 or newer. Not what another agent, a schedule or a plugin wrote.
+- If a Paseo update changes how a message is built, the two icons stay away and the commands keep working.
+- Other plugins that draw messages keep working next to it. Tried with Chat Polish, RTL text, Slack for Paseo and Follow-up.
+
+## Your data
+
+Corrected messages are remembered in one file on the host, `plugin-data/edit-messages/corrections.json` in Paseo's home folder: which message, what you changed and when. Nothing else is stored and nothing leaves the host. When a chat is deleted, its corrections go at the next cleanup: when the plugin starts or any chat is archived.
+
+Needs Paseo 0.23.0 or newer. [MIT](LICENSE)
