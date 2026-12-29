@@ -1,6 +1,7 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Actions, type Host, type QueueItem } from "./client/actions.ts";
 import { editBox } from "./client/edit-box.tsx";
+import { binIcon, pencilIcon } from "./client/icons.ts";
 import { lineSchema, marks, oldSchema } from "./client/marks.tsx";
 import { startRowButtons } from "./client/row-buttons.ts";
 import { Store } from "./client/store.ts";
@@ -45,16 +46,19 @@ export default function contribute(client: PluginClientContext) {
         if (line) return { items: [{ type: "plugin", kind: "correction", version: 1, data: { id: line.id } }] };
         const mark = store.of(item.messageId, item.clientMessageId);
         if (!mark) return undefined;
-        return { items: [{ type: "plugin", kind: "old-message", version: 1, data: { ids: mark.of, text: item.text, images: (item.images ?? []).map((i) => i.fileName || "image") } }] };
+        return { items: [{ type: "plugin", kind: "old-message", version: 1, data: { ids: mark.of, text: item.text, images: (item.images ?? []).map((i) => ({ name: i.fileName || "image", path: i.path })) } }] };
       },
     });
   });
   const watching = client.subscribe(watchCorrections, {}, ({ corrections, failed }) => actions.received(corrections, failed));
 
-  for (const [id, title, icon, kind] of [["edit-last", "Edit my last message", "Pencil", "edit"], ["take-back-last", "Take back my last message", "Trash2", "take-back"]] as const) {
-    client.addCommandCenterItem({ id, title, icon, context: "agent", onSelect: ({ agent }) => actions.runOnLast(agent.id, kind) });
+  for (const [id, title, icon, kind] of [["edit-last", "Edit my last message", pencilIcon, "edit"], ["take-back-last", "Take back my last message", binIcon, "take-back"]] as const) {
+    client.addAction({ id, title, icon, context: "agent", run: ({ agent }) => actions.runOnLast(agent.id, kind) });
+    client.addCommandCenterItem({ id, action: id });
     client.addSlashCommand({ name: id, description: title, argumentHint: "", context: "agent", onSubmit: ({ agent }) => actions.runOnLast(agent.id, kind) });
   }
+  // Up to my last message. Types no letter on any keyboard, and Settings, Shortcuts can change it. Taking back has no keys of its own: too easy to hit by mistake.
+  client.addKeybinding({ action: "edit-last", combo: "Mod+Alt+ArrowUp" });
   const stopButtons = startRowButtons({
     ours: (agentId, hostId) => store.ours(agentId, hostId),
     edit: (m) => store.set({ editing: m }),

@@ -55,7 +55,7 @@ export const editBox = (store: Store, actions: Actions) => function EditBox({ ag
   useEffect(() => { if (problem) { toast.error(problem.text); store.set({ problem: null }); } }, [problem]);
   const close = () => store.set({ editing: null });
   return <>
-    {offer ? <View testID="edit-messages-offer" style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, paddingTop: 24, paddingBottom: 8 }}>
+    {offer ? <View testID="edit-messages-offer" style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, paddingTop: 24, paddingBottom: 8, paddingRight: 8 }}>
       <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13 }}>{offer.label}</Text>
       {offer.undo ? <Pressable accessibilityRole="button" hitSlop={12} onPress={offer.undo}><Text style={{ color: theme.colors.foreground, fontSize: 13, fontWeight: "600" }}>Undo</Text></Pressable> : null}
     </View> : null}

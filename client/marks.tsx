@@ -1,14 +1,16 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import { useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
 import { shownTime } from "../shared/words.ts";
 import { binIcon, clipIcon, pencilIcon } from "./icons.ts";
+import { picture } from "./picture.ts";
 import type { Actions } from "./actions.ts";
 import type { Message, Store } from "./store.ts";
 
-export const oldSchema = z.object({ ids: z.array(z.string()), text: z.string(), images: z.array(z.string()) });
+export const oldSchema = z.object({ ids: z.array(z.string()), text: z.string(), images: z.array(z.object({ name: z.string(), path: z.string() })) });
+
 export const lineSchema = z.object({ id: z.string() });
 
 export function marks(store: Store, actions: Actions) {
@@ -19,13 +21,15 @@ export function marks(store: Store, actions: Actions) {
     const c = theme.colors, d = item.data, size = theme.fontSize?.content ?? 15;
     const correction = useSyncExternalStore(store.subscribe, () => store.of(...d.ids));
     const [hover, setHover] = useState(false);
-    const files = correction?.files ?? d.images, edited = correction?.kind === "edit", shown = hover || layout.compact;
+    const pictures = d.images.flatMap((i) => { const markdown = picture(i); return markdown ? [{ name: i.name, markdown }] : []; });
+    const files = correction?.files ?? d.images.map((i) => i.name), named = files.filter((f) => !pictures.some((p) => p.name === f)), edited = correction?.kind === "edit", shown = hover || layout.compact;
     const message = () => ({ agentId, ids: d.ids, text: d.text, sentAt: correction?.sentAt ?? timestamp.getTime(), files });
     const icon = (glyph: { svg: string }, label: string, onPress: () => void) => <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={{ padding: 4, opacity: shown ? 1 : 0 }}><Icon icon={glyph} size={16} color={c.foregroundMuted} /></Pressable>;
     return <View testID="edit-messages-old" style={{ alignItems: "flex-end", marginTop: 16 }}>
       <View onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} style={{ alignItems: "flex-end", maxWidth: "100%" }}>
         <View style={{ maxWidth: "100%", backgroundColor: c.surface2, borderRadius: 16, borderTopRightRadius: 4, padding: 16 }}>
-          {files.map((f, i) => <View key={`${i}${f}`} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}><Icon icon={clipIcon} size={14} color={c.foregroundMuted} /><Text style={{ color: c.foregroundMuted, fontSize: 13 }}>{f}</Text></View>)}
+          {pictures.map((p, i) => <View key={`${i}${p.name}`} accessibilityLabel={p.name} style={{ opacity: 0.6, marginBottom: 8, width: 240, maxWidth: "100%" }}><Markdown>{p.markdown}</Markdown></View>)}
+          {named.map((f, i) => <View key={`${i}${f}`} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}><Icon icon={clipIcon} size={14} color={c.foregroundMuted} /><Text style={{ color: c.foregroundMuted, fontSize: 13 }}>{f}</Text></View>)}
           <Text selectable style={{ color: c.foregroundMuted, fontSize: size, lineHeight: Math.round(size * 1.4) }}>{d.text}</Text>
         </View>
         <View style={{ height: 24, marginTop: 8, flexDirection: "row", alignItems: "center", gap: 8 }}>
