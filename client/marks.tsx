@@ -32,7 +32,10 @@ export function marks(store: Store, actions: Actions) {
     return <View testID="edit-messages-old" style={{ alignItems: "flex-end", marginTop: 16 }}>
       <View onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} style={{ alignItems: "flex-end", maxWidth: "100%" }}>
         <View style={{ maxWidth: "100%", backgroundColor: c.surface2, borderRadius: 16, borderTopRightRadius: 4, padding: 16 }}>
-          {pictures.map((p, i) => <View key={`${i}${p.name}`} accessibilityLabel={p.name} style={{ opacity: 0.6, marginBottom: 8, width: 240, maxWidth: "100%" }}><Markdown>{p.markdown}</Markdown></View>)}
+          {pictures.map((p, i) => <View key={`${i}${p.name}`} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8, opacity: 0.7 }}>
+            <View style={{ width: 18, height: 18, borderRadius: 3, overflow: "hidden", justifyContent: "center" }}><Markdown>{p.markdown}</Markdown></View>
+            <Text style={{ color: c.foregroundMuted, fontSize: 13 }}>{p.name}</Text>
+          </View>)}
           {named.map((f, i) => <View key={`${i}${f}`} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}><Icon icon={clipIcon} size={14} color={c.foregroundMuted} /><Text style={{ color: c.foregroundMuted, fontSize: 13 }}>{f}</Text></View>)}
           <Text selectable style={{ color: c.foregroundMuted, fontSize: size, lineHeight: Math.round(size * 1.4), ...ownDirection }}>{d.text}</Text>
         </View>
