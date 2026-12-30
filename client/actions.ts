@@ -15,8 +15,8 @@ export interface Host {
   hold(correction: Correction): Promise<Correction[]>;
   undo(id: string): Promise<{ undone: boolean; corrections: Correction[] }>;
   behavior(): Behavior;
-  /** Asked anew each time: people come and go. */
-  me(): Promise<Me>;
+  /** Null until the host has said it. */
+  me(): Me | null;
   /** The person's own words, when another plugin draws this message as its card. */
   cardWords(message: { text: string; clientMessageId?: string }): string | null;
 }
@@ -118,11 +118,13 @@ export class Actions {
 
   /** The newest message here, when it is yours. Whoever else wrote it, say so: never reach past it to an older one. */
   async last(agentId: string): Promise<Message | null> {
+    const me = this.#host.me();
+    if (!me) throw new Error("I don't know yet who you are here. Try again in a moment.");
     const waiting = (await this.#host.queue(agentId)).filter((q) => (q.sender.kind === "user" || q.sender.kind === "agent_message") && !this.#store.byId(q.id)).at(-1);
     if (waiting) {
       if (waiting.sender.kind === "agent_message") throw new Error(NOT_YOURS.agent);
       if (waiting.state !== "queued") throw new Error(SENDING);
-      if (!isYoursWaiting(waiting.id, await this.#host.me())) throw new Error("The last message is still waiting, and I can't tell whether you wrote it. Try again when the agent has it.");
+      if (!isYoursWaiting(waiting.id, me)) throw new Error("The last message is still waiting, and I can't tell whether you wrote it. Try again when the agent has it.");
       return { agentId, ids: [waiting.id], text: waiting.text, sentAt: Date.parse(waiting.enqueuedAt), files: [], queued: true };
     }
     for (const { item, timestamp } of [...await this.#host.tail(agentId)].reverse()) {
@@ -131,7 +133,6 @@ export class Actions {
       if (item.type !== "user_message") continue;
       const ids = [...new Set([item.messageId, item.clientMessageId].filter((id) => id !== undefined))];
       if (ids.some((id) => this.#store.byId(id))) continue;
-      const me = await this.#host.me();
       if (!isYours(item, me)) throw new Error(isYours(item, { ...me, accountId: (item.author as { accountId?: string } | undefined)?.accountId ?? "" }) ? NOT_YOURS.person : NOT_YOURS.plugin);
       return ids.length ? this.#own({ agentId, ids, text: item.text ?? "", sentAt: Date.parse(timestamp), files: (item.images ?? []).map((i) => i.fileName || "image") }) : null;
     }

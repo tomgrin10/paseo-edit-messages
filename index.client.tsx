@@ -24,12 +24,8 @@ export default function contribute(client: PluginClientContext) {
   const agent = (id: string) => client.paseo.agents.ref(id);
   /** Known once there is a connection, without asking anyone. */
   const hostId = () => { try { return agent("this-host").address.serverId; } catch { return null; } };
-  let known: Me | null = null;
-  const me = async (): Promise<Me> => {
-    const [{ currentAccount }, { accounts }] = await Promise.all([client.paseo.access.status(), client.paseo.access.accounts.list()]);
-    return (known = { accountId: currentAccount.id, alone: accounts.every((a) => a.service || a.id === currentAccount.id) });
-  };
-  const learn = () => void me().catch(() => undefined);
+  /** The host says it with every list. */
+  let me: Me | null = null;
   const host: Host = {
     send: (id, text, options) => agent(id).send(text, options as Parameters<ReturnType<typeof agent>["send"]>[1]),
     tail: async (id) => (await agent(id).timeline.refetch({ direction: "tail", limit: 200 })).entries as Awaited<ReturnType<Host["tail"]>>,
@@ -38,7 +34,7 @@ export default function contribute(client: PluginClientContext) {
     save: async (correction) => (await client.rpc(saveCorrection, correction)).corrections,
     hold: async (correction) => (await client.rpc(holdTakeBack, correction)).corrections,
     undo: (id) => client.rpc(undoTakeBack, { id }),
-    behavior: sendBehavior, me,
+    behavior: sendBehavior, me: () => me,
     cardWords: (message) => cardWords(hostId(), message),
   };
   const store = new Store(), actions = new Actions(store, host), { OldMessage, CorrectionLine } = marks(store, actions);
@@ -49,9 +45,8 @@ export default function contribute(client: PluginClientContext) {
 
   const rows = corrected(store, host.cardWords, (transformer) => client.addTimelineTransformer(transformer) as () => void);
   // A card that comes or goes: only a transformer that is new is asked again about the messages on screen.
-  const meeting = onMeeting(rows.again), leave = addEditor(editor(store, actions, hostId, () => known));
-  const watching = client.subscribe(watchCorrections, {}, ({ corrections, failed }) => { if (!failed) learn(); actions.received(corrections, failed); });
-  const joined = client.paseo.access.accounts.observe(learn);
+  const meeting = onMeeting(rows.again), leave = addEditor(editor(store, actions, hostId, () => me));
+  const watching = client.subscribe(watchCorrections, {}, (news) => { me = news.me; actions.received(news.corrections, news.failed); });
 
   for (const [id, title, icon, kind] of [["edit-last", "Edit my last message", pencilIcon, "edit"], ["take-back-last", "Take back my last message", binIcon, "take-back"]] as const) {
     client.addAction({ id, title, icon, context: "agent", run: ({ agent }) => actions.runOnLast(agent.id, kind) });
@@ -61,10 +56,10 @@ export default function contribute(client: PluginClientContext) {
   // Up to my last message. Types no letter on any keyboard, and Settings, Shortcuts can change it. Taking back has no keys of its own: too easy to hit by mistake.
   client.addKeybinding({ action: "edit-last", combo: "Mod+Alt+ArrowUp" });
   const stopButtons = startRowButtons({
-    me: () => known,
+    me: () => me,
     ours: (agentId, hostId) => store.ours(agentId, hostId),
     edit: (m) => store.set({ editing: m }),
     takeBack: (m) => void actions.takeBack(m).catch((error) => store.set({ problem: { agentId: m.agentId, text: String((error as Error)?.message ?? error) } })),
   });
-  return () => { leave(); meeting(); stopButtons(); watching(); joined(); rows.stop(); };
+  return () => { leave(); meeting(); stopButtons(); watching(); rows.stop(); };
 }

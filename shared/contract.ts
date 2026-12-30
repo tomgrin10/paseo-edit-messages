@@ -31,7 +31,9 @@ export const correctionSchema = z.object({
 export type Correction = z.output<typeof correctionSchema>;
 const list = z.object({ corrections: z.array(correctionSchema) });
 
-export const watchCorrections = defineSubscription({ name: "corrections.watch", permissions: ["workspace.read"], input: z.object({}), event: list.extend({ failed: z.object({ agentId: z.string(), text: z.string() }).optional() }) });
+/** Whose app is listening, and whether that is the only person on this Paseo. The host says it: an app older than Paseo 0.23 knows no accounts. */
+const meSchema = z.object({ accountId: z.string(), alone: z.boolean() });
+export const watchCorrections = defineSubscription({ name: "corrections.watch", permissions: ["workspace.read"], input: z.object({}), event: list.extend({ me: meSchema, failed: z.object({ agentId: z.string(), text: z.string() }).optional() }) });
 export const saveCorrection = defineRpc({ name: "corrections.save", permissions: ["workspace.write"], input: correctionSchema, output: list });
 /** Holds a take-back for the Undo time, then tells the agent. */
 export const holdTakeBack = defineRpc({ name: "take-back.hold", permissions: ["workspace.write"], input: correctionSchema, output: list });

@@ -18,7 +18,7 @@ function app(scope: Record<symbol, unknown> = {}) {
   const sent: string[] = [], tail: any[] = [{ timestamp: new Date(T0).toISOString(), item: { type: "user_message", text: HEAD + WORDS, messageId: "m1", clientMessageId: ID } }], store = new Store();
   let saved: Correction[] = [];
   const host: Host = {
-    send: async (_a, text) => { sent.push(text); }, tail: async () => tail, queue: async () => [], withdraw: async () => null, behavior: () => "steer", me: async () => ({ accountId: "me", alone: true }),
+    send: async (_a, text) => { sent.push(text); }, tail: async () => tail, queue: async () => [], withdraw: async () => null, behavior: () => "steer", me: () => ({ accountId: "me", alone: true }),
     save: async (c) => (saved = [...saved.filter((s) => s.id !== c.id), c]), hold: async (c) => (saved = [...saved.filter((s) => s.id !== c.id), c]),
     undo: async (id) => ({ undone: true, corrections: (saved = saved.filter((s) => s.id !== id)) }), cardWords: (m) => cardWords("h1", m, scope),
   };

@@ -28,16 +28,23 @@ export default function contribute(server: PluginServerContext) {
     if (!seen) throw new Error("This chat isn't there for you.");
   };
 
+  /** Whether this is the only person here. When nobody can tell, a message without a name stays nobody's. */
+  const alone = (accountId: string) => server.paseo.access.accounts.list().then(({ accounts }) => accounts.every((a) => a.service || a.id === accountId), (error) => { log(`could not look up the accounts: ${String((error as Error)?.message ?? error)}`); return false; });
+  const people = new Set<() => void>();
+  let unwatch = () => {};
+  try { unwatch = server.paseo.access.accounts.observe(() => { for (const tell of people) tell(); }); } catch (error) { log(`could not watch the accounts: ${String((error as Error)?.message ?? error)}`); }
+
   server.handle(watchCorrections, async (_input, { push, signal, ...caller }) => {
     await loaded;
     const seen = new Map<string, Promise<boolean>>(), may = (id: string) => { if (!seen.has(id)) seen.set(id, sees(caller, id)); return seen.get(id)!; };
     const visible = async (list: Correction[]) => { const ok = await Promise.all(list.map((c) => may(c.agentId))); return list.filter((_, i) => ok[i]); };
     // One after the other, so an older list never arrives last.
     let tail: Promise<unknown> = Promise.resolve();
-    const tell = (failed?: { agentId: string; text: string }) => { tail = tail.then(async () => { if (signal.aborted || (failed && !(await may(failed.agentId)))) return; await push({ corrections: await visible(store.list()), ...(failed ? { failed } : {}) }); }).catch(() => undefined); };
-    tell(); failures.add(tell);
-    const stop = store.watch(() => tell());
-    return () => { stop(); failures.delete(tell); };
+    const tell = (failed?: { agentId: string; text: string }) => { tail = tail.then(async () => { if (signal.aborted || (failed && !(await may(failed.agentId)))) return; await push({ corrections: await visible(store.list()), me: { accountId: caller.account.id, alone: await alone(caller.account.id) }, ...(failed ? { failed } : {}) }); }).catch(() => undefined); };
+    const again = () => tell();
+    tell(); failures.add(tell); people.add(again);
+    const stop = store.watch(again);
+    return () => { stop(); failures.delete(tell); people.delete(again); };
   });
   const answer = async (caller: Caller, list: Correction[]) => { const ids = [...new Set(list.map((c) => c.agentId))], ok = await Promise.all(ids.map((id) => sees(caller, id))); return list.filter((c) => ok[ids.indexOf(c.agentId)]); };
   server.handle(saveCorrection, async (correction, caller) => {
@@ -58,5 +65,5 @@ export default function contribute(server: PluginServerContext) {
   const sweep = () => void loaded.then(() => store.sweep(async (id) => !(await there(server.paseo, id)))).catch((error) => log(`cleaning up: ${String((error as Error)?.message ?? error)}`));
   sweep();
   server.addHook("agent.archive.after", async () => { sweep(); });
-  return () => { takeBacks.stop(); };
+  return () => { unwatch(); takeBacks.stop(); };
 }

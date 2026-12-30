@@ -19,7 +19,7 @@ function world(over: Partial<Host> = {}) {
     save: async (c) => { saved = [...saved.filter((s) => s.id !== c.id), c]; return push(); },
     hold: async (c) => { saved = [...saved.filter((s) => s.id !== c.id), c]; return push(); },
     undo: async (id) => { const c = saved.find((s) => s.id === id); if (c?.state === "sent") return { undone: false, corrections: saved }; saved = saved.filter((s) => s.id !== id); return { undone: true, corrections: push() }; },
-    behavior: () => "steer", me: async () => ({ accountId: "me", alone: true }), cardWords: () => null, ...over,
+    behavior: () => "steer", me: () => ({ accountId: "me", alone: true }), cardWords: () => null, ...over,
   };
   const app = () => { const store = new Store(), actions = new Actions(store, host); apps.push(actions); actions.received(saved); return { store, actions, close() { apps.splice(apps.indexOf(actions), 1); } }; };
   return { app, sent, queue, tail, saved: () => saved, told: () => { saved = saved.map((c) => ({ ...c, state: "sent" as const })); push(); } };
@@ -103,7 +103,7 @@ test("rows are asked for again only when a row starts or stops being ours", asyn
   await actions.takeBack(msg()); assert.equal(n, 1); w.told(); assert.equal(store.of("m1")?.state, "sent"); assert.equal(n, 1);
 });
 test("among several people only your own message counts, and one that waits could be anyone's", async (t) => {
-  clock(t); const w = world({ me: async () => ({ accountId: "me", alone: false }) }), { store, actions } = w.app(), timestamp = new Date(T0).toISOString();
+  clock(t); const w = world({ me: () => ({ accountId: "me", alone: false }) }), { store, actions } = w.app(), timestamp = new Date(T0).toISOString();
   w.tail.push({ timestamp, item: { type: "user_message", author: { accountId: "me" }, text: "mine", messageId: "m0", clientMessageId: "msg_1_m0" } });
   assert.equal((await actions.last("a"))?.text, "mine");
   w.tail.push({ timestamp, item: { type: "user_message", author: { accountId: "someone" }, text: "theirs", messageId: "m1", clientMessageId: "msg_1_m1" } });
