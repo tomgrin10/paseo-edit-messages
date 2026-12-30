@@ -19,7 +19,7 @@ function world(over: Partial<Host> = {}) {
     save: async (c) => { saved = [...saved.filter((s) => s.id !== c.id), c]; return push(); },
     hold: async (c) => { saved = [...saved.filter((s) => s.id !== c.id), c]; return push(); },
     undo: async (id) => { const c = saved.find((s) => s.id === id); if (c?.state === "sent") return { undone: false, corrections: saved }; saved = saved.filter((s) => s.id !== id); return { undone: true, corrections: push() }; },
-    behavior: () => "steer", ...over,
+    behavior: () => "steer", cardWords: () => null, ...over,
   };
   const app = () => { const store = new Store(), actions = new Actions(store, host); apps.push(actions); actions.received(saved); return { store, actions, close() { apps.splice(apps.indexOf(actions), 1); } }; };
   return { app, sent, queue, tail, saved: () => saved, told: () => { saved = saved.map((c) => ({ ...c, state: "sent" as const })); push(); } };

@@ -22,6 +22,8 @@ export const correctionSchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
   files: z.array(z.string()),
+  /** An edit of only the person's own words; the rest of the message, around them, still counts. */
+  part: z.boolean().optional(),
   /** What a pending take-back will say, and how it goes to an agent that is working. */
   words: z.string().optional(),
   behavior: behaviorSchema.optional(),
