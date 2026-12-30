@@ -1,11 +1,30 @@
-# Edit Messages for Paseo
+<img src="https://raw.githubusercontent.com/tomgrin10/paseo-edit-messages/main/assets/icon.png" width="80" height="80" alt="Edit Messages icon">
 
-Edit a message you already sent to an agent, or take it back. The conversation is not rolled back: the agent gets one short correction, and your chat shows what you changed.
+# Edit Messages
+
+[![npm version](https://img.shields.io/npm/v/paseo-edit-messages?style=for-the-badge&color=cb3837)](https://www.npmjs.com/package/paseo-edit-messages)
+[![npm downloads](https://img.shields.io/npm/dm/paseo-edit-messages?style=for-the-badge&color=cb3837)](https://www.npmjs.com/package/paseo-edit-messages)
+[![Paseo](https://img.shields.io/badge/Paseo-%E2%89%A5%200.23.0-8A63D2?style=for-the-badge)](https://paseo.sh/plugins/tomgrin10/edit-messages)
+[![License](https://img.shields.io/github/license/tomgrin10/paseo-edit-messages?style=for-the-badge&color=2563eb)](LICENSE)
+
+**Edit a message you already sent to an agent, or take it back.**
+
+The agent gets one short correction and goes on from there. The conversation is not rolled back, and your chat shows what you changed.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/media/edited-light.png">
   <img alt="A chat in Paseo. The message about the staging build is dimmed and marked Edited, and a small line below says: You edited your message, staging is crossed out and production stands next to it" src="docs/media/edited-dark.png">
 </picture>
+
+## Install
+
+```sh
+paseo plugin install npm:paseo-edit-messages
+```
+
+Or press Install on its [plugin page](https://paseo.sh/plugins/tomgrin10/edit-messages).
+
+You need Paseo 0.23 or later on the machine Paseo runs on.
 
 ## Use
 
@@ -38,6 +57,7 @@ For a bigger one it gets the new text. For a message you took back it is told to
 ## Good to know
 
 - Only your own words can be corrected: typed in Paseo, on the computer or the phone, or sent later with Defer 4.3.7 or newer. Not what another agent, a schedule, Slack or a plugin wrote, also when it was sent in your name.
+- When several people use one Paseo with their own accounts, a colleague's message counts as yours: it gets the icons too, and the agent is told "my message" when you correct it.
 - Messages you spoke with Dictation work from Dictation 0.1.0-beta.15 on. Older ones don't get the icons.
 - Messages sent from a pull request with Send to Paseo: the two commands work from Send to Paseo 2.10.2 on. The icons appear on its card once your Send to Paseo offers them. Only your own words are corrected; the pull request details around them still count.
 - Not yet: messages from the command line, and the first message of an agent that Send to Paseo started. Paseo can't tell them from a plugin's own messages until those say that a person wrote them.
@@ -48,4 +68,6 @@ For a bigger one it gets the new text. For a message you took back it is told to
 
 Corrected messages are remembered in one file on the host, `plugin-data/edit-messages/corrections.json` in Paseo's home folder: which message, what you changed and when. Nothing else is stored and nothing leaves the host. When a chat is deleted, its corrections go at the next cleanup: when the plugin starts or any chat is archived.
 
-Needs Paseo 0.23.0 or newer. [MIT](LICENSE)
+## License
+
+[MIT](LICENSE) © 2026 Tom Gringauz.
