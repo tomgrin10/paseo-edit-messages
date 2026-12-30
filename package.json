@@ -1,6 +1,6 @@
 {
   "name": "paseo-edit-messages",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "Edit and delete messages you already sent. The agent gets a short correction; the conversation is not rolled back.",
   "type": "module",
   "license": "MIT",
