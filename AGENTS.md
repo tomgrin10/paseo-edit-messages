@@ -16,6 +16,6 @@ People see the name "Changed my mind". The id, the npm package, the repository, 
 
 `npm run verify` checks types and runs all tests.
 
-`v<version>` on a commit of main publishes to npm (`.github/workflows/publish-npm.yml`, the steps are paseo-plugin-kit's): a version with `-beta.N` goes to the `beta` tag, a stable one needs `release-notes/<version>.md`.
+`v<version>` on a commit of main publishes to npm (`.github/workflows/publish-npm.yml`, the steps are paseo-plugin-kit's): a version with `-beta.N` goes to npm's `latest` until the first stable, then to `beta`, a stable one needs `release-notes/<version>.md`.
 
 Never write an employer, colleague, customer, host name, work email or home path in code, tests, docs, pictures, commits or PRs. Invented names only.
