@@ -1,8 +1,8 @@
 {
   "id": "edit-messages",
-  "name": "Edit Messages",
+  "name": "Changed my mind",
   "icon": "assets/icon.png",
-  "description": "Edit or take back a message you already sent. The agent gets a short correction; the conversation is not rolled back.",
+  "description": "Edit and delete messages you already sent. The agent gets a short correction; the conversation is not rolled back.",
   "media": [
     "docs/media/edit-messages-hero.png",
     "docs/media/edit-messages-demo.gif",

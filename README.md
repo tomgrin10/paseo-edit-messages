@@ -1,15 +1,15 @@
-<img src="https://raw.githubusercontent.com/tomgrin10/paseo-edit-messages/main/assets/icon.png" width="80" height="80" alt="Edit Messages icon">
+<img src="https://raw.githubusercontent.com/tomgrin10/paseo-edit-messages/main/assets/icon.png" width="80" height="80" alt="Changed my mind icon">
 
-# Edit Messages
+# Changed my mind
 
 [![npm version](https://img.shields.io/npm/v/paseo-edit-messages?style=for-the-badge&color=cb3837)](https://www.npmjs.com/package/paseo-edit-messages)
 [![npm downloads](https://img.shields.io/npm/dm/paseo-edit-messages?style=for-the-badge&color=cb3837)](https://www.npmjs.com/package/paseo-edit-messages)
 [![Paseo](https://img.shields.io/badge/Paseo-%E2%89%A5%200.23.0-8A63D2?style=for-the-badge)](https://paseo.sh/plugins/tomgrin10/edit-messages)
 [![License](https://img.shields.io/github/license/tomgrin10/paseo-edit-messages?style=for-the-badge&color=2563eb)](LICENSE)
 
-**Edit a message you already sent to an agent, or take it back.**
+**Edit and delete messages you already sent.**
 
-The agent gets one short correction and goes on from there. The conversation is not rolled back, and your chat shows what you changed.
+The agent gets a short correction and goes on from there; the conversation is not rolled back. Your chat shows what you changed. Deleting is called **Take back**: the agent is told to ignore the message, but it can't unread it.
 
 <p>
 <picture>

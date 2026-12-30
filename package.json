@@ -1,7 +1,7 @@
 {
   "name": "paseo-edit-messages",
   "version": "0.1.0-beta.1",
-  "description": "Edit or take back a message you already sent to an agent in Paseo.",
+  "description": "Edit and delete messages you already sent. The agent gets a short correction; the conversation is not rolled back.",
   "type": "module",
   "license": "MIT",
   "author": "Tom Gringauz",
@@ -11,7 +11,7 @@
   },
   "homepage": "https://github.com/tomgrin10/paseo-edit-messages#readme",
   "bugs": "https://github.com/tomgrin10/paseo-edit-messages/issues",
-  "keywords": ["paseo", "paseo-plugin", "edit", "messages"],
+  "keywords": ["paseo", "paseo-plugin", "edit", "messages", "edit message", "delete message", "undo", "take back", "correction"],
   "files": ["paseo-plugin.json", "OVERVIEW.md", "assets/", "index.client.tsx", "index.server.ts", "client/", "server/", "shared/", "LICENSE", "README.md", "docs/media/"],
   "scripts": {
     "typecheck": "tsc --noEmit",
