@@ -4,7 +4,10 @@
   "icon": "assets/icon.png",
   "description": "Edit or take back a message you already sent. The agent gets a short correction; the conversation is not rolled back.",
   "media": [
-    "docs/media/edited-dark.png"
+    "docs/media/edit-messages-hero.png",
+    "docs/media/edit-messages-demo.gif",
+    "docs/media/edit-messages-take-back.png",
+    "docs/media/edit-messages-phone.png"
   ],
   "requirements": {
     "paseo": ">=0.23.0"

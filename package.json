@@ -16,7 +16,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=4 --experimental-strip-types tests/*.test.ts",
-    "verify": "npm run typecheck && npm test"
+    "readme:other-plugins": "node scripts/other-plugins/other-plugins.mjs",
+    "verify": "npm run typecheck && npm test && npm run readme:other-plugins -- --check"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.23.0",
