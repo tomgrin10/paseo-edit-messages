@@ -50,7 +50,7 @@ For a small change:
 
 For a bigger one it gets the new text. For a message you took back it is told to ignore it and to say what it already did because of it. It does not undo work on its own.
 
-- An agent that is working gets the correction the way it gets any message from you: your own setting for messages to a working agent decides.
+- An agent that is working gets the correction the way it gets any message from you: your own setting for messages to a working agent decides. The phone app has no such setting, so from there it always goes in at once.
 - A message that still waits in the queue is really changed or removed, and the agent never hears about it. Paseo can only add at the end of the queue, so if others were waiting behind it, the chat says that yours is now last.
 - Pictures and files stay on the message.
 
