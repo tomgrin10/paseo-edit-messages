@@ -1,5 +1,8 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Actions, type Host, type QueueItem } from "./client/actions.ts";
+import { addEditor, cardWords, onMeeting } from "./client/cards.ts";
+import { corrected } from "./client/corrected.ts";
+import { editor } from "./client/editor.ts";
 import { editBox } from "./client/edit-box.tsx";
 import { binIcon, pencilIcon } from "./client/icons.ts";
 import { lineSchema, marks, oldSchema } from "./client/marks.tsx";
@@ -18,6 +21,8 @@ function sendBehavior(): "steer" | "interrupt" | "queue" {
 
 export default function contribute(client: PluginClientContext) {
   const agent = (id: string) => client.paseo.agents.ref(id);
+  /** Known once there is a connection, without asking anyone. */
+  const hostId = () => { try { return agent("this-host").address.serverId; } catch { return null; } };
   const host: Host = {
     send: (id, text, options) => agent(id).send(text, options as Parameters<ReturnType<typeof agent>["send"]>[1]),
     tail: async (id) => (await agent(id).timeline.refetch({ direction: "tail", limit: 200 })).entries as Awaited<ReturnType<Host["tail"]>>,
@@ -27,6 +32,7 @@ export default function contribute(client: PluginClientContext) {
     hold: async (correction) => (await client.rpc(holdTakeBack, correction)).corrections,
     undo: (id) => client.rpc(undoTakeBack, { id }),
     behavior: sendBehavior,
+    cardWords: (message) => cardWords(hostId(), message),
   };
   const store = new Store(), actions = new Actions(store, host), { OldMessage, CorrectionLine } = marks(store, actions);
 
@@ -34,22 +40,9 @@ export default function contribute(client: PluginClientContext) {
   client.addTimelineRenderer({ kind: "correction", version: 1, schema: lineSchema, Component: CorrectionLine });
   client.addChatFooterItem({ id: "edit-box", Component: editBox(store, actions) });
 
-  // Only there while there are corrections: with none, Paseo has nothing to ask us about any message.
-  let remove: (() => void) | null = null;
-  store.onRows(() => {
-    remove?.(); remove = null;
-    if (!store.size) return;
-    remove = client.addTimelineTransformer({
-      id: "corrected", query: { itemType: "user_message" },
-      transform({ item }) {
-        const line = store.byId(item.messageId) ?? store.byId(item.clientMessageId);
-        if (line) return { items: [{ type: "plugin", kind: "correction", version: 1, data: { id: line.id } }] };
-        const mark = store.of(item.messageId, item.clientMessageId);
-        if (!mark) return undefined;
-        return { items: [{ type: "plugin", kind: "old-message", version: 1, data: { ids: mark.of, text: item.text, images: (item.images ?? []).map((i) => ({ name: i.fileName || "image", path: i.path })) } }] };
-      },
-    });
-  });
+  const rows = corrected(store, host.cardWords, (transformer) => client.addTimelineTransformer(transformer) as () => void);
+  // A card that comes or goes: only a transformer that is new is asked again about the messages on screen.
+  const meeting = onMeeting(rows.again), leave = addEditor(editor(store, actions, hostId));
   const watching = client.subscribe(watchCorrections, {}, ({ corrections, failed }) => actions.received(corrections, failed));
 
   for (const [id, title, icon, kind] of [["edit-last", "Edit my last message", pencilIcon, "edit"], ["take-back-last", "Take back my last message", binIcon, "take-back"]] as const) {
@@ -64,5 +57,5 @@ export default function contribute(client: PluginClientContext) {
     edit: (m) => store.set({ editing: m }),
     takeBack: (m) => void actions.takeBack(m).catch((error) => store.set({ problem: { agentId: m.agentId, text: String((error as Error)?.message ?? error) } })),
   });
-  return () => { stopButtons(); watching(); remove?.(); };
+  return () => { leave(); meeting(); stopButtons(); watching(); rows.stop(); };
 }

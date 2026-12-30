@@ -15,6 +15,8 @@ export interface Host {
   hold(correction: Correction): Promise<Correction[]>;
   undo(id: string): Promise<{ undone: boolean; corrections: Correction[] }>;
   behavior(): Behavior;
+  /** The person's own words, when another plugin draws this message as its card. */
+  cardWords(message: { text: string; clientMessageId?: string }): string | null;
 }
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `edit-messages-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -45,18 +47,27 @@ export class Actions {
   constructor(store: Store, host: Host) { this.#store = store; this.#host = host; }
 
   /** The text the agent goes by now: the newest edit of it, or the message itself. */
-  current(m: Message): string { const c = this.#store.of(...m.ids); return c?.kind === "edit" ? c.text ?? m.text : m.text; }
+  current(m: Message): string {
+    const c = this.#store.of(...m.ids), text = c?.kind === "edit" ? c.text ?? m.text : m.text;
+    // An edit from before the card was there can hold the whole message.
+    return m.part ? this.#words(m.ids, text) ?? text : text;
+  }
+  #words(ids: string[], text: string): string | null { return this.#host.cardWords({ text, clientMessageId: ids.find((id) => id.startsWith(BY_PERSON)) }); }
+  /** A message that another plugin shows as its card is only the person's own words in it. */
+  #own(m: Message): Message { const words = this.#words(m.ids, m.text); return words === null ? m : { ...m, text: words, part: true }; }
 
   async edit(m: Message, next: string): Promise<void> {
     if (m.queued) {
       const left = await this.#change(m, next);
       // Null: changed. The same text: an earlier try got through after all.
       if (!left || left.text.trim() === next.trim()) return;
-      m = left;
+      // The box held the whole message. When more than the person's own words changed, the agent gets the whole one again.
+      const own = this.#own(left), words = own.part ? this.#words(left.ids, next) : null;
+      if (words !== null && words.trim() !== own.text.trim()) { m = own; next = words; } else m = left;
     }
-    const id = newId(), before = this.current(m), small = smallChange(before, next);
-    const correction: Correction = { id, agentId: m.agentId, of: m.ids, kind: "edit", state: "sent", at: this.#now(m), sentAt: m.sentAt, text: next.trim(), ...small, files: m.files };
-    const words = editWords({ text: m.text, before, sentAt: new Date(m.sentAt), files: m.files }, next, new Date());
+    const id = newId(), before = this.current(m), part = m.part || this.#store.of(...m.ids)?.part, small = smallChange(before, next);
+    const correction: Correction = { id, agentId: m.agentId, of: m.ids, kind: "edit", state: "sent", at: this.#now(m), sentAt: m.sentAt, text: next.trim(), ...small, files: m.files, ...(part ? { part } : {}) };
+    const words = editWords({ text: m.text, before, sentAt: new Date(m.sentAt), files: m.files, part }, next, new Date());
     // Known before it is sent, so the correction never shows as a bubble of its own first.
     this.#store.setLocal(id, correction);
     try { await this.#host.send(m.agentId, words, { messageId: id, activeTurnBehavior: this.#host.behavior() }); }
@@ -69,7 +80,7 @@ export class Actions {
     if (m.queued) {
       const left = await this.#withdraw(m);
       if (!left) return;
-      m = left;
+      m = this.#own(left);
     }
     if (this.#store.of(...m.ids)?.kind === "take-back") return;
     const words = takeBackWords({ text: m.text, sentAt: new Date(m.sentAt), files: m.files }, new Date());
@@ -118,7 +129,7 @@ export class Actions {
       const ids = [...new Set([item.messageId, item.clientMessageId].filter((id) => id !== undefined))];
       if (ids.some((id) => this.#store.byId(id))) continue;
       if (!isYours(item)) throw new Error(NOT_YOURS.plugin);
-      return ids.length ? { agentId, ids, text: item.text ?? "", sentAt: Date.parse(timestamp), files: (item.images ?? []).map((i) => i.fileName || "image") } : null;
+      return ids.length ? this.#own({ agentId, ids, text: item.text ?? "", sentAt: Date.parse(timestamp), files: (item.images ?? []).map((i) => i.fileName || "image") }) : null;
     }
     return null;
   }

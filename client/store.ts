@@ -9,6 +9,8 @@ export interface Message {
   files: string[];
   /** Still waiting in Paseo's queue under ids[0]: it can really be changed. */
   queued?: boolean;
+  /** `text` is only what the person wrote themselves; the agent got more around it (a plugin's card shows that). */
+  part?: boolean;
 }
 /** One line at the end of the chat for a few seconds, mostly to undo what is off screen. */
 export interface Offer { agentId: string; label: string; undo?(): void }

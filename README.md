@@ -39,7 +39,8 @@ For a bigger one it gets the new text. For a message you took back it is told to
 
 - Only your own words can be corrected: typed in Paseo, on the computer or the phone, or sent later with Defer 4.3.7 or newer. Not what another agent, a schedule, Slack or a plugin wrote, also when it was sent in your name.
 - Messages you spoke with Dictation work from Dictation 0.1.0-beta.15 on. Older ones don't get the icons.
-- Not yet: messages sent from Send to Paseo or the command line. Paseo can't tell them from a plugin's own messages until those say that a person wrote them.
+- Messages sent from a pull request with Send to Paseo: the two commands work from Send to Paseo 2.10.2 on. The icons appear on its card once your Send to Paseo offers them. Only your own words are corrected; the pull request details around them still count.
+- Not yet: messages from the command line, and the first message of an agent that Send to Paseo started. Paseo can't tell them from a plugin's own messages until those say that a person wrote them.
 - If a Paseo update changes how a message is built, the two icons stay away and the commands keep working.
 - Other plugins that draw messages keep working next to it. Tried with Chat Polish, RTL text, Slack for Paseo and Follow-up.
 
