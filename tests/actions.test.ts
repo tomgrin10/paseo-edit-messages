@@ -19,7 +19,7 @@ function world(over: Partial<Host> = {}) {
     save: async (c) => { saved = [...saved.filter((s) => s.id !== c.id), c]; return push(); },
     hold: async (c) => { saved = [...saved.filter((s) => s.id !== c.id), c]; return push(); },
     undo: async (id) => { const c = saved.find((s) => s.id === id); if (c?.state === "sent") return { undone: false, corrections: saved }; saved = saved.filter((s) => s.id !== id); return { undone: true, corrections: push() }; },
-    behavior: () => "steer", cardWords: () => null, ...over,
+    behavior: () => "steer", me: async () => ({ accountId: "me", alone: true }), cardWords: () => null, ...over,
   };
   const app = () => { const store = new Store(), actions = new Actions(store, host); apps.push(actions); actions.received(saved); return { store, actions, close() { apps.splice(apps.indexOf(actions), 1); } }; };
   return { app, sent, queue, tail, saved: () => saved, told: () => { saved = saved.map((c) => ({ ...c, state: "sent" as const })); push(); } };
@@ -87,13 +87,13 @@ test("a waiting message taken back is gone, and Undo puts it back", async (t) =>
 test("it left the queue while the box was open: a correction for that very message, or a plain error", async (t) => {
   clock(t); const w = world(), { actions } = w.app(); w.queue.push(queued("msg_1_q1", "Deploy the build to staging and test it")); const m = (await actions.last("a"))!; w.queue.length = 0;
   await assert.rejects(actions.edit(m, "x"), /sending this message right now/); assert.equal(w.sent.length, 0);
-  w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: {}, text: m.text, clientMessageId: "msg_1_q1", messageId: "p1" } });
+  w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: { accountId: "me" }, text: m.text, clientMessageId: "msg_1_q1", messageId: "p1" } });
   await actions.edit(m, "Deploy the build to production and test it"); assert.match(w.sent[0].text, /^Correction/); assert.deepEqual(w.saved()[0].of, ["msg_1_q1", "p1"]);
 });
 test("'my last message' is the newest one, never our correction or an older one instead", async (t) => {
   clock(t); const w = world(), { store, actions } = w.app(); const at = new Date(T0).toISOString();
-  w.tail.push({ timestamp: at, item: { type: "user_message", author: {}, text: "older", messageId: "m0", clientMessageId: "msg_1_m0" } }, { timestamp: at, item: { type: "user_message", author: {}, text: msg().text, messageId: "m1", clientMessageId: "msg_1_m1" } });
-  await actions.edit(msg(), "Something else entirely, please"); w.tail.push({ timestamp: at, item: { type: "user_message", author: {}, text: w.sent[0].text, messageId: w.sent[0].id } });
+  w.tail.push({ timestamp: at, item: { type: "user_message", author: { accountId: "me" }, text: "older", messageId: "m0", clientMessageId: "msg_1_m0" } }, { timestamp: at, item: { type: "user_message", author: { accountId: "me" }, text: msg().text, messageId: "m1", clientMessageId: "msg_1_m1" } });
+  await actions.edit(msg(), "Something else entirely, please"); w.tail.push({ timestamp: at, item: { type: "user_message", author: { accountId: "me" }, text: w.sent[0].text, messageId: w.sent[0].id } });
   assert.deepEqual((await actions.last("a"))!.ids, ["m1", "msg_1_m1"]);
   await actions.runOnLast("a", "take-back"); w.told();
   await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /already taken back/); assert.equal(w.saved().filter((c) => c.kind === "take-back").length, 1);
@@ -102,13 +102,22 @@ test("rows are asked for again only when a row starts or stops being ours", asyn
   clock(t); const w = world(), { store, actions } = w.app(); let n = 0; store.onRows(() => n++);
   await actions.takeBack(msg()); assert.equal(n, 1); w.told(); assert.equal(store.of("m1")?.state, "sent"); assert.equal(n, 1);
 });
+test("among several people only your own message counts, and one that waits could be anyone's", async (t) => {
+  clock(t); const w = world({ me: async () => ({ accountId: "me", alone: false }) }), { store, actions } = w.app(), timestamp = new Date(T0).toISOString();
+  w.tail.push({ timestamp, item: { type: "user_message", author: { accountId: "me" }, text: "mine", messageId: "m0", clientMessageId: "msg_1_m0" } });
+  assert.equal((await actions.last("a"))?.text, "mine");
+  w.tail.push({ timestamp, item: { type: "user_message", author: { accountId: "someone" }, text: "theirs", messageId: "m1", clientMessageId: "msg_1_m1" } });
+  await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /written by someone else/);
+  w.queue.push(queued("msg_1_q", "whose?")); await actions.runOnLast("a", "edit"); assert.match(store.problem!.text, /can't tell whether you wrote it/);
+  assert.equal(w.queue.length, 1); assert.equal(w.saved().length, 0); assert.equal(w.sent.length, 0); assert.equal(store.editing, null);
+});
 test("a message a plugin wrote or brought in is never yours, and never makes room for an older one", async (t) => {
   clock(t); const w = world(), { store, actions } = w.app(), at = new Date(T0).toISOString();
-  w.tail.push({ timestamp: at, item: { type: "user_message", author: {}, text: "mine", messageId: "m0", clientMessageId: "msg_1_m0" } }, { timestamp: at, item: { type: "user_message", text: "from Slack", messageId: "m1" } });
+  w.tail.push({ timestamp: at, item: { type: "user_message", author: { accountId: "me" }, text: "mine", messageId: "m0", clientMessageId: "msg_1_m0" } }, { timestamp: at, item: { type: "user_message", text: "from Slack", messageId: "m1" } });
   await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /came in through a plugin/); assert.equal(w.saved().length, 0);
 });
 test("the newest message is another agent's or a schedule's: said so, and never the older one of yours", async (t) => {
-  clock(t); const at = new Date(T0).toISOString(), own = { timestamp: at, item: { type: "user_message", author: {}, text: "mine", messageId: "m0", clientMessageId: "msg_1_m0" } };
+  clock(t); const at = new Date(T0).toISOString(), own = { timestamp: at, item: { type: "user_message", author: { accountId: "me" }, text: "mine", messageId: "m0", clientMessageId: "msg_1_m0" } };
   for (const [name, callId, said] of [["agent_message", "paseo-agent-message:x", /another agent/], ["heartbeat", "paseo-system:x", /a schedule/]] as const) {
     const w = world(), { store, actions } = w.app(); w.tail.push(own, { timestamp: at, item: { type: "tool_call", name, callId } });
     await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, said); assert.equal(w.saved().length, 0);
@@ -118,7 +127,7 @@ test("the newest message is another agent's or a schedule's: said so, and never 
   w.queue.push(queued("q1", "from an agent", { sender: { kind: "agent_message" } })); await actions.runOnLast("a", "edit"); assert.match(store.problem!.text, /another agent/); assert.equal(store.editing, null);
 });
 test("a waiting message counts only when its id says a person wrote it, and one on its way is not skipped", async (t) => {
-  clock(t); const w = world(), { store, actions } = w.app(); w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: {}, text: "mine", messageId: "m0", clientMessageId: "msg_1_m0" } });
+  clock(t); const w = world(), { store, actions } = w.app(); w.tail.push({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: { accountId: "me" }, text: "mine", messageId: "m0", clientMessageId: "msg_1_m0" } });
   for (const id of ["msg_1700000000000_ab12", "by-person:1"]) { w.queue.splice(0, 9, queued(id, "x")); assert.deepEqual((await actions.last("a"))!.ids, [id]); }
   for (const id of ["slack-1", "0b0f3c1e-8f55-4c0e-9d3e-0a6c3a1b2c3d"]) { w.queue.splice(0, 9, queued(id, "x")); await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /can't tell whether you wrote it/); }
   w.queue.splice(0, 9, queued("msg_1700000000000_ab12", "x", { state: "dispatching" })); await actions.runOnLast("a", "take-back"); assert.match(store.problem!.text, /sending this message right now/); assert.equal(w.saved().length, 0);

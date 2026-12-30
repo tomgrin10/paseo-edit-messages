@@ -18,13 +18,13 @@ function app(scope: Record<symbol, unknown> = {}) {
   const sent: string[] = [], tail: any[] = [{ timestamp: new Date(T0).toISOString(), item: { type: "user_message", text: HEAD + WORDS, messageId: "m1", clientMessageId: ID } }], store = new Store();
   let saved: Correction[] = [];
   const host: Host = {
-    send: async (_a, text) => { sent.push(text); }, tail: async () => tail, queue: async () => [], withdraw: async () => null, behavior: () => "steer",
+    send: async (_a, text) => { sent.push(text); }, tail: async () => tail, queue: async () => [], withdraw: async () => null, behavior: () => "steer", me: async () => ({ accountId: "me", alone: true }),
     save: async (c) => (saved = [...saved.filter((s) => s.id !== c.id), c]), hold: async (c) => (saved = [...saved.filter((s) => s.id !== c.id), c]),
     undo: async (id) => ({ undone: true, corrections: (saved = saved.filter((s) => s.id !== id)) }), cardWords: (m) => cardWords("h1", m, scope),
   };
   const actions = new Actions(store, host); let current: any = null, asked: any = null, answer: string | null = null, added = 0;
   const rows = corrected(store, host.cardWords, (t) => { current = t; added++; return () => { if (current === t) current = null; }; });
-  const off = onMeeting(rows.again, scope), leave = addEditor(editor(store, actions, () => "h1"), scope);
+  const off = onMeeting(rows.again, scope), leave = addEditor(editor(store, actions, () => "h1", () => ({ accountId: "me", alone: true })), scope);
   const drawn = () => { if (asked !== current) { asked = current; answer = current?.transform({ item: tail[0].item, phase: "complete" })?.items[0].kind ?? null; } return answer; };
   return { store, actions, sent, scope, drawn, added: () => added, host, saved: () => saved, stop() { leave(); off(); rows.stop(); } };
 }

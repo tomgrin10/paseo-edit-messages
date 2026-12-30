@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isYours } from "../shared/whose.ts";
+import { isYours, isYoursWaiting } from "../shared/whose.ts";
 
 const uuid = "0b0f3c1e-8f55-4c0e-9d3e-0a6c3a1b2c3d", time = "1700000000000";
 // Every form of id a real Paseo with many plugins had in its chats (values invented), with and without the person's name on it.
@@ -20,6 +20,14 @@ const FORMS: [id: string | undefined, whose: string, named: boolean, nameless: b
   [`background-restart-${uuid}-${time}`, "a plugin, after a restart", false, false],
 ];
 for (const [id, whose, named, nameless] of FORMS) test(`${id?.replace(uuid, "<uuid>") ?? "no id"}: ${whose}`, () => {
-  assert.equal(isYours({ author: { label: "Dana" }, clientMessageId: id }), named, "with a name on it");
-  assert.equal(isYours({ clientMessageId: id }), nameless, "with no name on it");
+  const me = { accountId: "dana", alone: true }, several = { ...me, alone: false }, author = { accountId: "dana", label: "Dana" };
+  assert.equal(isYours({ author, clientMessageId: id }, me), named, "with my name on it");
+  assert.equal(isYours({ clientMessageId: id }, me), nameless, "with no name on it");
+  assert.equal(isYours({ author, clientMessageId: id }, several), named, "with my name on it, among several people");
+  assert.equal(isYours({ clientMessageId: id }, several), false, "with no name on it, among several people");
+  assert.equal(isYours({ author: { accountId: "noa", label: "Dana" }, clientMessageId: id }, several), false, "from someone else, even of the same name");
+  assert.equal(isYours({ author, clientMessageId: id }, null), false, "before we know who this is");
+});
+test("a waiting message has no name, so among several people it is nobody's", () => {
+  for (const id of [`msg_${time}_ab12cd`, `by-person:${uuid}`]) { assert.equal(isYoursWaiting(id, { accountId: "dana", alone: true }), true); assert.equal(isYoursWaiting(id, { accountId: "dana", alone: false }), false); }
 });

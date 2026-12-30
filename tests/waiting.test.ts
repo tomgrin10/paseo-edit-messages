@@ -17,8 +17,8 @@ function world(t: TestContext) {
     send: (_a, text, o) => wire("send", () => { if (seen.has(o.messageId)) return; seen.add(o.messageId); if (o.activeTurnBehavior !== "queue") { corrections.push(text); return; } queue.push({ id: o.messageId, text, enqueuedAt: new Date().toISOString(), sender: { kind: "user" }, state: "queued", attachments: o.attachments, providerSwitch: o.providerSwitch as never }); }),
     queue: () => wire("queue", () => [...queue]),
     withdraw: (_a, id) => wire("withdraw", () => { const i = queue.findIndex((q) => q.id === id); return i < 0 ? null : queue.splice(i, 1)[0]; }),
-    tail: () => wire("tail", () => got.map((g) => ({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: {}, text: g.text, clientMessageId: g.id, messageId: `p-${g.id}` } }))),
-    save: async (c) => [c], hold: async (c) => [c], undo: async () => ({ undone: true, corrections: [] }), behavior: () => "steer", cardWords: () => null,
+    tail: () => wire("tail", () => got.map((g) => ({ timestamp: new Date(T0).toISOString(), item: { type: "user_message", author: { accountId: "me" }, text: g.text, clientMessageId: g.id, messageId: `p-${g.id}` } }))),
+    save: async (c) => [c], hold: async (c) => [c], undo: async () => ({ undone: true, corrections: [] }), behavior: () => "steer", me: async () => ({ accountId: "me", alone: true }), cardWords: () => null,
   };
   queue.push({ id: "msg_1_q", text: OLD, enqueuedAt: new Date(T0).toISOString(), sender: { kind: "user" }, state: "queued", ...full });
   const store = new Store(), actions = new Actions(store, host);

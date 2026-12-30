@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readRow } from "../client/row-buttons.ts";
+import { readRow as read } from "../client/row-buttons.ts";
 
 const props = (over = {}) => ({ itemId: "i1", serverId: "h1", agentId: "a1", messageId: "m1", message: "Hi", timestamp: 5, images: [], attachments: [], ...over });
-const mine = { id: "i1", kind: "user_message", author: { label: "Dana" }, clientMessageId: "msg_1_a" };
+const me = { accountId: "me", alone: false }, readRow = (row: object) => read(row, me);
+const mine = { id: "i1", kind: "user_message", author: { accountId: "me", label: "Dana" }, clientMessageId: "msg_1_a" };
 const row = (p: object | null, alternate: object | null = null, item: object | null = mine) => ({ __reactFiber$x: { memoizedProps: { style: 1 }, alternate: null, return: p && { memoizedProps: p, alternate: alternate && { memoizedProps: alternate }, return: { memoizedProps: null, alternate: null, return: { memoizedProps: { item }, alternate: null, return: null } } } } });
 
 test("reads the row's own message", () => assert.deepEqual(readRow(row(props({ images: [{ fileName: "a.png" }], attachments: [{ title: "Issue" }] }))), { hostId: "h1", message: { agentId: "a1", ids: ["m1"], text: "Hi", sentAt: 5, files: ["a.png", "Issue"] } }));
@@ -21,4 +22,8 @@ test("just sent: the older of the two copies still says it is on its way", () =>
   assert.equal(readRow(row(before, before)), "not-yours");
   const late = row(props(), null, { id: "i1", kind: "user_message" }) as any; late.__reactFiber$x.return.return.return.alternate = { memoizedProps: { item: mine } };
   assert.equal(typeof readRow(late), "object");
+});
+test("not on what someone else wrote, and on nothing until we know who this is", () => {
+  assert.equal(readRow(row(props(), null, { ...mine, author: { accountId: "someone", label: "Noa" } })), "not-yours");
+  assert.equal(read(row(props()), null), "not-yours");
 });

@@ -1,16 +1,16 @@
-import { BY_PERSON } from "../shared/whose.ts";
+import { isYours, type Me } from "../shared/whose.ts";
 import type { Actions } from "./actions.ts";
 import type { CardMessage, CardState, Editor } from "./cards.ts";
 import type { Message, Store } from "./store.ts";
 
 const EDITED: CardState = Object.freeze({ kind: "edited" }), TOLD: CardState = Object.freeze({ kind: "taken-back", undo: false }), HELD: CardState = Object.freeze({ kind: "taken-back", undo: true });
 
-/** What another plugin's card can ask of this one. The card says which message it is; that it is the person's own, only its id says. */
-export function editor(store: Store, actions: Actions, hostId: () => string | null): Omit<Editor, "version"> {
+/** What another plugin's card can ask of this one. The card says which message it is; that it is the person's own, only its id says: a card knows no name. */
+export function editor(store: Store, actions: Actions, hostId: () => string | null, me: () => Me | null): Omit<Editor, "version"> {
   const state = (ids: readonly string[]): CardState => { const c = store.of(...ids); return !c ? null : c.kind === "edit" ? EDITED : c.state === "pending" ? HELD : TOLD; };
   const problem = (agentId: string, error: unknown) => store.set({ problem: { agentId, text: error instanceof Error ? error.message : String(error) } });
   const mine = (m: CardMessage): Message | null => {
-    if (!m.ids.some((id) => id.startsWith(BY_PERSON))) { problem(m.agentId, "I can't tell whether you wrote this message, so it stays as it is."); return null; }
+    if (!m.ids.some((id) => isYours({ clientMessageId: id }, me()))) { problem(m.agentId, "I can't tell whether you wrote this message, so it stays as it is."); return null; }
     if (state(m.ids)?.kind === "taken-back") { problem(m.agentId, "This message is already taken back."); return null; }
     return { agentId: m.agentId, ids: [...m.ids], text: m.words, sentAt: m.sentAt, files: [...(m.files ?? [])], part: true };
   };

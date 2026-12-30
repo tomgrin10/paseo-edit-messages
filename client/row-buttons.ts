@@ -1,7 +1,7 @@
 // Until Paseo has a slot for this: two buttons in the hovered message's own row (web and desktop).
 // One delegated listener. The message is read from the row's own React props, so it is that row's message or nothing.
 import { BIN, drawn, PENCIL } from "./icons.ts";
-import { isYours } from "../shared/whose.ts";
+import { isYours, type Me } from "../shared/whose.ts";
 import type { Message } from "./store.ts";
 
 const ROW = '[data-testid="user-message"]';
@@ -24,7 +24,7 @@ function chatItem(row: Fiber, id: string): ChatItem | null {
 }
 
 /** The message behind a row, from that row's own React props. "unknown": the row is not built the way we know. */
-export function readRow(row: object): Read {
+export function readRow(row: object, me: Me | null): Read {
   const key = Object.keys(row).find((k) => k.startsWith("__reactFiber$"));
   let fiber = key ? (row as Record<string, Fiber | null>)[key] : null;
   for (let up = 0; fiber && up < 12; up++, fiber = fiber.return) {
@@ -42,18 +42,18 @@ export function readRow(row: object): Read {
     // Who wrote it is on its chat item, a few steps up.
     const item = chatItem(fiber, p.itemId);
     if (!item) return "unknown";
-    if (!isYours(item)) return "not-yours";
+    if (!isYours(item, me)) return "not-yours";
     const named = (list: unknown) => (Array.isArray(list) ? list : []).map((f: { fileName?: string; title?: string; path?: string }) => f?.fileName || f?.title || f?.path?.split("/").at(-1) || "file");
     return { hostId: p.serverId, message: { agentId: p.agentId, ids: [p.messageId], text: p.message, sentAt: p.timestamp, files: [...named(p.images), ...named(p.attachments)] } };
   }
   return "unknown";
 }
 
-export function startRowButtons(run: { ours(agentId: string, hostId: unknown): boolean; edit(m: Message): void; takeBack(m: Message): void }): () => void {
+export function startRowButtons(run: { me(): Me | null; ours(agentId: string, hostId: unknown): boolean; edit(m: Message): void; takeBack(m: Message): void }): () => void {
   if (typeof document === "undefined" || !matchMedia("(hover: hover)").matches) return () => {};
   let said = false;
   const readMessage = (row: Element): Message | null => {
-    const read = readRow(row);
+    const read = readRow(row, run.me());
     if (read === "unknown") { if (!said) { said = true; console.warn("[edit-messages] This Paseo builds its message row in a way I don't know, so the edit and take back icons stay away. The commands still work."); } return null; }
     return read === "not-yours" || !run.ours(read.message.agentId, read.hostId) ? null : read.message;
   };

@@ -1,6 +1,6 @@
 import { UNDO_MS, type Behavior, type Correction } from "../shared/contract.ts";
 import { editWords, shownTime, smallChange, takeBackWords } from "../shared/words.ts";
-import { askedBy, BY_PERSON, isYours, isYoursWaiting } from "../shared/whose.ts";
+import { askedBy, BY_PERSON, isYours, isYoursWaiting, type Me } from "../shared/whose.ts";
 import type { Message, Offer, Store } from "./store.ts";
 
 export interface QueueItem { id: string; text: string; enqueuedAt: string; attachments?: unknown[]; sender: { kind: string }; state: string; providerSwitch?: { provider: string; model?: string | null; modeId?: string | null; thinkingOptionId?: string | null; providerOptions?: Record<string, unknown> } }
@@ -15,6 +15,8 @@ export interface Host {
   hold(correction: Correction): Promise<Correction[]>;
   undo(id: string): Promise<{ undone: boolean; corrections: Correction[] }>;
   behavior(): Behavior;
+  /** Asked anew each time: people come and go. */
+  me(): Promise<Me>;
   /** The person's own words, when another plugin draws this message as its card. */
   cardWords(message: { text: string; clientMessageId?: string }): string | null;
 }
@@ -25,6 +27,7 @@ const NOT_YOURS = {
   agent: "The last message here came from another agent, so there is nothing of yours to correct.",
   schedule: "The last message here came from a schedule, so there is nothing of yours to correct.",
   plugin: "The last message here came in through a plugin, so there is nothing of yours to correct.",
+  person: "The last message here was written by someone else, so there is nothing of yours to correct.",
 };
 const LAST_IN_LINE = "Your waiting message is now last in line";
 /** A waiting message that is being changed: what it was, and every text it got since, oldest first. */
@@ -119,7 +122,7 @@ export class Actions {
     if (waiting) {
       if (waiting.sender.kind === "agent_message") throw new Error(NOT_YOURS.agent);
       if (waiting.state !== "queued") throw new Error(SENDING);
-      if (!isYoursWaiting(waiting.id)) throw new Error("The last message is still waiting, and I can't tell whether you wrote it. Try again when the agent has it.");
+      if (!isYoursWaiting(waiting.id, await this.#host.me())) throw new Error("The last message is still waiting, and I can't tell whether you wrote it. Try again when the agent has it.");
       return { agentId, ids: [waiting.id], text: waiting.text, sentAt: Date.parse(waiting.enqueuedAt), files: [], queued: true };
     }
     for (const { item, timestamp } of [...await this.#host.tail(agentId)].reverse()) {
@@ -128,7 +131,8 @@ export class Actions {
       if (item.type !== "user_message") continue;
       const ids = [...new Set([item.messageId, item.clientMessageId].filter((id) => id !== undefined))];
       if (ids.some((id) => this.#store.byId(id))) continue;
-      if (!isYours(item)) throw new Error(NOT_YOURS.plugin);
+      const me = await this.#host.me();
+      if (!isYours(item, me)) throw new Error(isYours(item, { ...me, accountId: (item.author as { accountId?: string } | undefined)?.accountId ?? "" }) ? NOT_YOURS.person : NOT_YOURS.plugin);
       return ids.length ? this.#own({ agentId, ids, text: item.text ?? "", sentAt: Date.parse(timestamp), files: (item.images ?? []).map((i) => i.fileName || "image") }) : null;
     }
     return null;

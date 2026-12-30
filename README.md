@@ -77,7 +77,7 @@ For a bigger one it gets the new text. For a message you took back it is told to
 ## Good to know
 
 - Only your own words can be corrected: typed in Paseo, on the computer or the phone, or sent later with Defer 4.3.7 or newer. Not what another agent, a schedule, Slack or a plugin wrote, also when it was sent in your name.
-- When several people use one Paseo with their own accounts, a colleague's message counts as yours: it gets the icons too, and the agent is told "my message" when you correct it.
+- When several people use one Paseo with their own accounts, only what you sent with yours counts as yours. A message that still waits in the queue doesn't say who sent it, so there you can correct it once the agent has it. Messages sent later with Defer or from a pull request with Send to Paseo carry no name either, so among several people they can't be corrected.
 - Messages you spoke with Dictation work from Dictation 0.1.0-beta.15 on. Older ones don't get the icons.
 - Messages sent from a pull request with Send to Paseo: the two commands work from Send to Paseo 2.10.2 on. The icons appear on its card from Send to Paseo 2.11 on. Only your own words are corrected; the pull request details around them still count.
 - Not yet: messages from the command line, and the first message of an agent that Send to Paseo started. Paseo can't tell them from a plugin's own messages until those say that a person wrote them.
