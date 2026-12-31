@@ -1,11 +1,11 @@
-// Vendored from paseo-plugin-kit v0.5.1-beta.10 (other-plugins/plugins.mjs). Do not edit; change the kit and run `paseo-kit vendor other-plugins <dir>`.
+// Vendored from paseo-plugin-kit v0.5.1-beta.11 (other-plugins/plugins.mjs). Do not edit; change the kit and run `paseo-kit vendor other-plugins <dir>`.
 // The plugins every README lists under "Other plugins", alphabetical by name. Archived plugins are not listed.
 // `page` is the official plugin page; leave it out until the plugin is listed, and the row links the repo instead.
 // `icon` is the icon's path in the repo (read from its main branch). After a change: release the kit, then refresh each
 // plugin (docs/plugin-guide.md, "Other plugins").
 export const PLUGINS = [
   { name: "Attach Secrets", package: "paseo-attach-secrets", repo: "tomgrin10/paseo-attach-secrets", page: "https://paseo.sh/plugins/tomgrin10/attach-secrets", icon: "assets/icon.png", line: "Give an agent a key or password without pasting it into the chat." },
-  { name: "Changed my mind", package: "paseo-edit-messages", repo: "tomgrin10/paseo-edit-messages", page: "https://paseo.sh/plugins/tomgrin10/edit-messages", icon: "assets/icon.png", line: "Edit and delete messages you already sent; the agent gets a short correction." },
+  { name: "Changed My Mind", package: "paseo-edit-messages", repo: "tomgrin10/paseo-edit-messages", page: "https://paseo.sh/plugins/tomgrin10/edit-messages", icon: "assets/icon.png", line: "Edit and delete messages you already sent; the agent gets a short correction." },
   { name: "Defer", package: "paseo-defer", repo: "tomgrin10/paseo-defer", page: "https://paseo.sh/plugins/tomgrin10/defer", icon: "assets/icon.png", line: "Send a message to an agent later: after a delay, at a set time, or when your usage resets." },
   { name: "Dictation", package: "paseo-dictation", repo: "tomgrin10/paseo-dictation", page: "https://paseo.sh/plugins/tomgrin10/dictation", icon: "assets/icon.png", line: "Dictate with a local model, and never lose a recording." },
   { name: "Follow-up", package: "paseo-follow-up", repo: "tomgrin10/paseo-follow-up", page: "https://paseo.sh/plugins/tomgrin10/follow-up", icon: "assets/icon.png", line: "Every agent, one inbox: what all your agents need from you, ranked." },

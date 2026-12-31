@@ -1,22 +1,19 @@
-<img src="https://raw.githubusercontent.com/tomgrin10/paseo-edit-messages/main/assets/icon.png" width="80" height="80" alt="Changed my mind icon">
+<img src="https://raw.githubusercontent.com/tomgrin10/paseo-edit-messages/main/assets/icon.png" width="80" height="80" alt="Changed My Mind icon">
 
-# Changed my mind
+# Changed My Mind - Edit and delete messages
 
 [![npm version](https://img.shields.io/npm/v/paseo-edit-messages?style=for-the-badge&color=cb3837)](https://www.npmjs.com/package/paseo-edit-messages)
 [![npm downloads](https://img.shields.io/npm/dm/paseo-edit-messages?style=for-the-badge&color=cb3837)](https://www.npmjs.com/package/paseo-edit-messages)
 [![Paseo](https://img.shields.io/badge/Paseo-%E2%89%A5%200.23.0-8A63D2?style=for-the-badge)](https://paseo.sh/plugins/tomgrin10/edit-messages)
 [![License](https://img.shields.io/github/license/tomgrin10/paseo-edit-messages?style=for-the-badge&color=2563eb)](LICENSE)
 
-**Edit and delete messages you already sent.**
-
-The agent gets a short correction and goes on from there; the conversation is not rolled back. Your chat shows what you changed. Deleting is called **Take back**: the agent is told to ignore the message, but it can't unread it.
+The agent gets a short correction and goes on from there. The conversation is not rolled back. Your chat shows what you changed. Deleting is called **Take back**: the agent is told to ignore the message, but it can't unread it.
 
 <p>
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/tomgrin10/paseo-edit-messages/main/docs/media/edit-messages-hero-light.png">
-  <img alt="A chat in Paseo. The message about the staging build is dimmed and marked Edited, and a small line below says: You edited your message, staging is crossed out and production stands next to it. The agent answers: Got it, production" src="https://raw.githubusercontent.com/tomgrin10/paseo-edit-messages/main/docs/media/edit-messages-hero.png">
-</picture>
+<img alt="A sent message says: Deploy the build to staging. The cursor is on the pencil below it. In front of it stands the correction, staging crossed out and production next to it, and the agent's answer: Got it, production" src="https://raw.githubusercontent.com/tomgrin10/paseo-edit-messages/main/docs/media/changed-my-mind-cover.png">
 </p>
+
+[Watch it work](https://github.com/tomgrin10/paseo-edit-messages/blob/main/docs/media/changed-my-mind-film.mp4) (a short film without sound).
 
 <sub>The chats in the pictures are invented.</sub>
 

@@ -1,13 +1,14 @@
 {
   "id": "edit-messages",
-  "name": "Changed my mind",
+  "name": "Changed My Mind - Edit and delete messages",
   "icon": "assets/icon.png",
-  "description": "Edit and delete messages you already sent. The agent gets a short correction; the conversation is not rolled back.",
+  "description": "The agent gets a short correction and goes on from there. The conversation is not rolled back.",
   "media": [
-    "docs/media/edit-messages-hero.png",
-    "docs/media/edit-messages-demo.gif",
-    "docs/media/edit-messages-take-back.png",
-    "docs/media/edit-messages-phone.png"
+    "https://cdn.jsdelivr.net/gh/tomgrin10/paseo-edit-messages@6e9bb0f39b2b1fa26c9aad9923d88ad5ed7b7473/docs/media/changed-my-mind-cover.png",
+    "https://cdn.jsdelivr.net/gh/tomgrin10/paseo-edit-messages@6e9bb0f39b2b1fa26c9aad9923d88ad5ed7b7473/docs/media/changed-my-mind-film.mp4",
+    "https://cdn.jsdelivr.net/gh/tomgrin10/paseo-edit-messages@6e9bb0f39b2b1fa26c9aad9923d88ad5ed7b7473/docs/media/changed-my-mind-production.png",
+    "https://cdn.jsdelivr.net/gh/tomgrin10/paseo-edit-messages@6e9bb0f39b2b1fa26c9aad9923d88ad5ed7b7473/docs/media/edit-messages-take-back.png",
+    "https://cdn.jsdelivr.net/gh/tomgrin10/paseo-edit-messages@6e9bb0f39b2b1fa26c9aad9923d88ad5ed7b7473/docs/media/edit-messages-phone.png"
   ],
   "requirements": {
     "paseo": ">=0.23.0"

@@ -1,4 +1,4 @@
-Edit and delete messages you already sent. The agent gets a short correction; the conversation is not rolled back. Your chat shows what you changed.
+Changed My Mind lets you edit and delete messages you already sent. The agent gets a short correction and goes on from there. The conversation is not rolled back. Your chat shows what you changed.
 
 On a computer, point at one of your messages. A pencil and a bin appear in its row. Edit opens the message in a small box. Take back dims it at once, and you have six seconds to undo that before the agent is told. On a phone, or with the keyboard, type `/edit-last` or `/take-back-last`.
 

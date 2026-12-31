@@ -1,6 +1,6 @@
-# Changed my mind (`edit-messages`)
+# Changed My Mind (`edit-messages`)
 
-People see the name "Changed my mind". The id, the npm package, the repository, the data folder and the commands stay `edit-messages`: installed copies hang on them. "Edit Messages" in `client/cards.ts` stays too, as other plugins carry that file unchanged.
+People see the name "Changed My Mind - Edit and delete messages" where a full name fits (manifest, README heading) and "Changed My Mind" everywhere else. The id, the npm package, the repository, the data folder and the commands stay `edit-messages`: installed copies hang on them. "Edit Messages" in `client/cards.ts` stays too, as other plugins carry that file unchanged.
 
 - **A wrong message is impossible**: icons and commands act only on a message that is surely the person's own. When not sure, no icons (`tests/row.test.ts`), and a command says why instead of picking an older message.
 - **Whose words**: `shared/whose.ts`, one rule for icons and commands: only an id Paseo's app makes (`msg_…`) or one that says so (`by-person:…`). The name on a message is not enough: plugins send in the person's name too, with a plain UUID. `tests/whose.test.ts` lists every known form; a new one goes there first.
@@ -16,6 +16,8 @@ People see the name "Changed my mind". The id, the npm package, the repository, 
 
 `npm run verify` checks types and runs all tests.
 
-`v<version>` on a commit of main publishes to npm (`.github/workflows/publish-npm.yml`, the steps are paseo-plugin-kit's): a version with `-beta.N` goes to npm's `latest` until the first stable, then to `beta`, a stable one needs `release-notes/<version>.md`.
+Pictures and the film are in `docs/media/`, not in the npm package: the manifest names them as jsDelivr addresses pinned to a commit, so a new picture needs its own commit first.
+
+`v<version>` on a commit of main publishes to npm (`.github/workflows/publish-npm.yml`, the steps are paseo-plugin-kit's): a version with `-beta.N` goes to npm's `latest` until the first stable, then to `beta`, an rc and its stable one need the same `release-notes/<X.Y.Z>.md`.
 
 Never write an employer, colleague, customer, host name, work email or home path in code, tests, docs, pictures, commits or PRs. Invented names only.
