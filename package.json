@@ -1,6 +1,6 @@
 {
   "name": "paseo-edit-messages",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-rc.0",
   "description": "The agent gets a short correction and goes on from there. The conversation is not rolled back.",
   "type": "module",
   "license": "MIT",
